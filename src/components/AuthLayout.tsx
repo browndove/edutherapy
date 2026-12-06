@@ -38,8 +38,8 @@ export function AuthLayout({
               {children}
             </div>
             <footer className="auth-foot">
-              <span>© {new Date().getFullYear()} ATU Counselling Unit</span>
-              <Link href="/screening">Self-check without an account</Link>
+              <span>© {new Date().getFullYear()} ATU Counselling</span>
+              <Link href="/screening">Try a self-check</Link>
             </footer>
           </section>
         </div>
