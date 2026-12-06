@@ -2269,7 +2269,7 @@ body:has(.app) { background: #f1f3f2; background-image: none; }
 
 /* ---------- Messages & Ama: chat list in the reference style ---------- */
 .panel-chat { border-radius: 22px; border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(23, 33, 30, 0.03); }
-.chat-app { grid-template-columns: 380px minmax(0, 1fr); }
+@media (min-width: 861px) { .chat-app { grid-template-columns: 380px minmax(0, 1fr); } }
 .chat-list-head { padding: 1.3rem 1.25rem 0.9rem; }
 .chat-app .chat-list-head h2 { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.02em; }
 .chat-search { margin: 0 1rem 0.8rem; }
@@ -2466,3 +2466,39 @@ body:has(.app) { background: #f1f3f2; background-image: none; }
 .req-foot { font-size: 0.76rem; color: var(--faint); text-align: center; margin: 0.4rem 0 0; }
 
 .chat-blocked { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 1rem; background: var(--wa-bar, #f0f2f5); border-top: 1px solid #e3e6e8; font-size: 0.84rem; color: var(--muted); }
+
+/* ---------- Emoji picker (message box) ---------- */
+.chat-app .composer { padding-left: 0.3rem; }
+.emoji { position: relative; flex: none; align-self: center; }
+.emoji-toggle { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--wa-meta, #667781); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.emoji-toggle:hover, .emoji-toggle.on { background: #f0f2f5; color: var(--forest-2); }
+.emoji-pop {
+  position: absolute; left: 0; bottom: calc(100% + 12px); z-index: 30; width: min(352px, calc(100vw - 2rem));
+  border-radius: 18px; background: #fff; border: 1px solid var(--border); box-shadow: 0 18px 44px rgba(23, 33, 30, 0.18);
+  animation: um-in 0.14s ease both; transform-origin: bottom left; overflow: hidden;
+}
+.emoji-tabs { display: flex; gap: 2px; padding: 0.4rem; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.emoji-tabs button { flex: none; width: 36px; height: 34px; border: 0; border-radius: 10px; background: none; font-size: 1.15rem; cursor: pointer; filter: grayscale(0.6); opacity: 0.7; transition: background 0.15s, opacity 0.15s, filter 0.15s; }
+.emoji-tabs button:hover { background: #f4f6f5; opacity: 1; filter: none; }
+.emoji-tabs button.on { background: var(--mint); opacity: 1; filter: none; }
+.emoji-label { margin: 0.55rem 0.8rem 0.2rem; font-size: var(--t-meta, 0.68rem); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); }
+.emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); padding: 0.2rem 0.5rem 0.6rem; max-height: 236px; overflow-y: auto; }
+.emoji-grid button { aspect-ratio: 1; border: 0; border-radius: 10px; background: none; font-size: 1.5rem; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background 0.12s, transform 0.12s; }
+.emoji-grid button:hover { background: #f0f2f5; transform: scale(1.12); }
+.bubble-text { font-family: inherit, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"; }
+
+/* ---------- Student name search (New chat) ---------- */
+.stud-results { margin: -0.3rem 0 1rem; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.stud-row { display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem 0.75rem; }
+.stud-row + .stud-row { border-top: 1px solid var(--border); }
+.stud-row .avatar { width: 34px; height: 34px; font-size: 0.75rem; }
+.stud-name { flex: 1; min-width: 0; font-size: 0.9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stud-state { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; font-weight: 600; color: var(--forest-3); }
+.stud-empty { margin: 0; padding: 0.8rem; font-size: 0.82rem; color: var(--muted); text-align: center; }
+.stud-search .form-error { margin-bottom: 0.8rem; font-size: 0.84rem; }
+.newchat-alt { margin-top: 0.4rem; border-top: 1px solid var(--border); padding-top: 0.9rem; }
+.newchat-alt summary { cursor: pointer; font-size: 0.84rem; font-weight: 600; color: var(--forest-2); list-style: none; }
+.newchat-alt summary::-webkit-details-marker { display: none; }
+.newchat-alt summary::before { content: "+ "; }
+.newchat-alt[open] summary::before { content: "− "; }
+.newchat-alt[open] summary { margin-bottom: 0.9rem; }

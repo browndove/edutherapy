@@ -3,6 +3,7 @@
 import { useRef, type KeyboardEvent } from "react";
 import { useFormStatus } from "react-dom";
 import { SendIcon } from "./Icons";
+import { EmojiPicker } from "./EmojiPicker";
 
 function SendButton() {
   const { pending } = useFormStatus();
@@ -24,6 +25,20 @@ export function Composer({
   placeholder?: string;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+
+  /** Put the emoji where the cursor is (or at the end), keep the cursor after it. */
+  function insertEmoji(emoji: string) {
+    const el = textRef.current;
+    if (!el) return;
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? el.value.length;
+    el.value = el.value.slice(0, start) + emoji + el.value.slice(end);
+    const caret = start + emoji.length;
+    el.focus();
+    el.setSelectionRange(caret, caret);
+    autoGrow(el);
+  }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -43,7 +58,9 @@ export function Composer({
         {Object.entries(hidden).map(([k, v]) => (
           <input key={k} type="hidden" name={k} value={v} />
         ))}
+        <EmojiPicker onPick={insertEmoji} />
         <textarea
+          ref={textRef}
           name="body"
           placeholder={placeholder}
           rows={1}

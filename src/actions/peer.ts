@@ -10,6 +10,36 @@ import { str } from "@/lib/forms";
 
 export type RequestState = { ok?: string; error?: string } | undefined;
 
+export type StudentMatch = {
+  id: string;
+  fullName: string;
+  state: "none" | "requested" | "incoming" | "chatting";
+  chatId: string | null;
+};
+
+/** Find students by name (2+ characters). Names only; blocked people never appear. */
+export async function searchStudents(q: string): Promise<{ results: StudentMatch[]; error?: string }> {
+  await requireUser(["STUDENT"]);
+  const query = q.trim();
+  if (query.length < 2) return { results: [] };
+  try {
+    return { results: await api<StudentMatch[]>(`/peer/students?q=${encodeURIComponent(query.slice(0, 80))}`) };
+  } catch (e) {
+    return { results: [], error: e instanceof ApiError ? e.message : "Search isn't available right now." };
+  }
+}
+
+/** Send a chat request to a student picked from the name search. */
+export async function requestStudent(userId: string, note: string): Promise<RequestState> {
+  await requireUser(["STUDENT"]);
+  try {
+    const res = await api<{ message: string }>("/peer/requests", { method: "POST", json: { userId, note } });
+    return { ok: res.message };
+  } catch (e) {
+    return { error: e instanceof ApiError ? e.message : "Something went wrong. Please try again." };
+  }
+}
+
 /** Ask another student to chat. The API always gives the same answer, whether or not they have an account. */
 export async function sendChatRequest(_prev: RequestState, fd: FormData): Promise<RequestState> {
   await requireUser(["STUDENT"]);

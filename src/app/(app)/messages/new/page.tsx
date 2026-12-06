@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { GlassIcon } from "@/components/GlassIcon";
 import { ArrowRightIcon, BackIcon, LockIcon } from "@/components/chat/Icons";
 import { NewChatForm } from "./NewChatForm";
+import { StudentSearch } from "./StudentSearch";
 
 export default async function NewChatPage() {
   const user = await requireUser(["STUDENT", "COUNSELLOR"]);
@@ -37,9 +38,13 @@ export default async function NewChatPage() {
               <p>They&apos;ll get a request, and you can chat once they accept.</p>
             </div>
           </div>
-          <NewChatForm />
+          <StudentSearch />
+          <details className="newchat-alt">
+            <summary>Or use their university email or student ID</summary>
+            <NewChatForm />
+          </details>
           <ul className="newchat-rules">
-            <li><LockIcon size={14} /> Nobody can browse who uses EduTherapy. You need their email or student ID.</li>
+            <li><LockIcon size={14} /> Search shows names only, never emails or student IDs.</li>
             <li><LockIcon size={14} /> If they decline, you won&apos;t be told, and you can&apos;t ask again.</li>
             <li><LockIcon size={14} /> Anyone can block you, and you can block anyone.</li>
           </ul>
