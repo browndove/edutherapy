@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
 import { str } from "@/lib/forms";
 
-// Messaging lives in the FastAPI backend (backend/app/api/v1/endpoints/messages.py).
+// Messaging lives in the EduTherapy API (edutherapy-api: app/api/v1/endpoints/messages.py).
 // These actions only forward the form to the API and move the user to the right page.
 
 async function open(payload: { counsellorId?: string; studentId?: string }, fallback: string) {

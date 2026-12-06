@@ -5,7 +5,11 @@ them privately, take anonymous self-checks, talk to an AI wellbeing assistant ("
 anonymous community threads. Counsellors manage hours, sessions and private notes. Administrators manage
 counsellor accounts, resources and moderation.
 
-**Stack:** Next.js 15 (App Router, Server Actions) · TypeScript · Prisma 6 · PostgreSQL on Neon · deployed on Vercel.
+**Stack:** Next.js 15 (App Router, Server Actions) · TypeScript · Prisma 6 · PostgreSQL · deployed on Vercel.
+
+**Backend:** the [EduTherapy API](https://github.com/browndove/edutherapy-api) (FastAPI) owns the database schema and
+serves messaging (with live delivery). Areas are moving to it one at a time; the rest still run in this app's server
+code. Both share one PostgreSQL database and one login (`AUTH_SECRET`).
 
 **Design:** light, calm sage-and-forest palette; frosted-glass cards with large rounded corners; a floating
 navigation rail that becomes a pill-shaped bottom bar on phones; Plus Jakarta Sans (served by `next/font`);
@@ -16,9 +20,8 @@ line icons via `react-icons` for inline details; original SVG illustrations and 
 are CSS variables at the top of `src/app/globals.css`, so the look can be adjusted in one place. Pages use a 12-column
 bento grid (`.bento`, `.span-4`, `.span-8`, ...) and a shared header card (`src/components/PageHero.tsx`).
 
-> **Updating from an earlier version?** Run `npm install` (new package: `react-icons`) and `npm run db:push`.
-> The database gained `MoodEntry` (daily check-ins), `TimeOff` (counsellor days off), two password fields on `User`
-> (`mustChangePassword`, `passwordChangedAt`), `importedAt` on `User`, and `editedAt` on `SessionNote`. All are additions, so existing data is kept.
+> **Database changes** are made in the API project with Alembic migrations, not here. After the API runs a
+> migration (`alembic upgrade head`), run `npm run db:pull` in this project so Prisma picks up the change.
 
 ---
 
@@ -44,15 +47,17 @@ to follow up. This keyword check supports human follow-up. It does not replace i
 
 ## Run it locally
 
-You need **Node.js 20+** and a free **Neon** Postgres database.
+You need **Node.js 20+**, **PostgreSQL 16** (local Docker, or a free [Neon](https://neon.tech) database) and the
+[EduTherapy API](https://github.com/browndove/edutherapy-api) running alongside.
 
 1. **Get the code and install**
    ```bash
    npm install
    ```
 
-2. **Create a Neon database.** Either:
-   - in Vercel: *Storage → Create → Neon (Postgres)*, then copy the env vars, or
+2. **Create a database.** Either:
+   - locally with Docker: `docker run -d --name edutherapy-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=edutherapy -p 5433:5432 postgres:16`
+     (then both URLs are `postgresql://postgres:postgres@localhost:5433/edutherapy`), or
    - at [neon.tech](https://neon.tech): create a project and copy the **pooled** and **direct** connection strings.
 
 3. **Set environment variables.** Copy `.env.example` to `.env` and fill in:
@@ -60,10 +65,16 @@ You need **Node.js 20+** and a free **Neon** Postgres database.
    - `DIRECT_URL`: direct connection string
    - `AUTH_SECRET`: a random string of 32+ characters (`openssl rand -base64 48`)
    - `ANTHROPIC_API_KEY`: optional; Ama shows a notice without it
+   - `API_URL` and `NEXT_PUBLIC_API_WS_URL`: where the API runs (defaults: `http://127.0.0.1:8000`, `ws://localhost:8000`)
 
-4. **Create the tables and demo data**
+4. **Create the tables** in the API project (it owns the schema), then load demo data here:
    ```bash
-   npm run db:push
+   # in edutherapy-api, with the same DATABASE_URL and AUTH_SECRET
+   alembic upgrade head
+   uvicorn app.main:app --reload --port 8000
+
+   # back in this project
+   npm run db:pull      # read the table structure into Prisma
    npm run db:seed
    ```
 
@@ -71,7 +82,7 @@ You need **Node.js 20+** and a free **Neon** Postgres database.
    ```bash
    npm run dev
    ```
-   Open http://localhost:3000.
+   Open http://localhost:3000. Keep the API running: Messages and the unread badges come from it.
 
 **Demo logins** (password `Password123!` for all):
 - Admin: `admin@edutherapy.test`
@@ -86,12 +97,12 @@ Change or remove these before any real use.
 
 1. Push this folder to a GitHub repository.
 2. In Vercel: **Add New → Project →** import the repo (framework: Next.js; the defaults are fine).
-3. Add the same environment variables (`DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, optional `ANTHROPIC_API_KEY`,
-   `AI_MODEL`, `NEXT_PUBLIC_CRISIS_MESSAGE`). If you created Neon from Vercel's Storage tab and connected it to
+3. Add the same environment variables (`DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, `API_URL`,
+   `NEXT_PUBLIC_API_WS_URL`, optional `ANTHROPIC_API_KEY`, `AI_MODEL`, `NEXT_PUBLIC_CRISIS_MESSAGE`). If you created Neon from Vercel's Storage tab and connected it to
    the project, the database variables are added for you. Check the names match `DATABASE_URL` and `DIRECT_URL`.
 4. Deploy. The build runs `prisma generate && next build`.
-5. Run `npm run db:push` and `npm run db:seed` once from your computer against the production database (with
-   your `.env` pointing at it) to create the tables.
+5. Deploy the API (see its README) and run `alembic upgrade head` against the production database to create the
+   tables. Then run `npm run db:seed` once from your computer with your `.env` pointing at it, if you want demo data.
 
 ---
 

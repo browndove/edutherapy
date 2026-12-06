@@ -7,9 +7,9 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "postinstall": "prisma generate",
-    "db:push": "prisma db push",
     "db:seed": "prisma db seed",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:pull": "prisma db pull && prisma generate"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

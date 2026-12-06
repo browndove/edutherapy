@@ -1,4 +1,4 @@
-// Server-side client for the FastAPI backend (../backend). Use only in server components,
+// Server-side client for the EduTherapy API (FastAPI, github.com/browndove/edutherapy-api). Use only in server components,
 // server actions and route handlers: it forwards the user's login cookie to the API.
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";

@@ -8,6 +8,275 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+model User {
+  id                      String             @id @default(cuid())
+  email                   String             @unique
+  passwordHash            String
+  fullName                String
+  role                    Role               @default(STUDENT)
+  studentNumber           String?
+  isActive                Boolean            @default(true)
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+  /// Set for students added from an imported list. Until they activate, passwordHash is empty and they can't log in.
+  importedAt              DateTime?
+  /// Set when an admin creates the account or resets the password; cleared when the user picks their own.
+  mustChangePassword      Boolean            @default(false)
+  /// Logins from before this moment stop working (used after a password change or reset).
+  passwordChangedAt       DateTime?
+  activity                ActivityLog[]
+  counsellorAppointments  Appointment[]      @relation("CounsellorAppointments")
+  studentAppointments     Appointment[]      @relation("StudentAppointments")
+  availability            Availability[]
+  chatSessions            ChatSession[]
+  counsellorConversations Conversation[]     @relation("CounsellorConversations")
+  studentConversations    Conversation[]     @relation("StudentConversations")
+  counsellorProfile       CounsellorProfile?
+  favourites              Favourite[]
+  messages                Message[]
+  moods                   MoodEntry[]
+  replies                 Reply[]
+  reports                 Report[]
+  screenings              ScreeningResult[]
+  notes                   SessionNote[]
+  threads                 Thread[]
+  likes                   ThreadLike[]
+  timeOff                 TimeOff[]
+
+  @@index([studentNumber])
+}
+
+model CounsellorProfile {
+  userId          String  @id
+  specialization  String  @default("")
+  bio             String  @default("")
+  yearsExperience Int     @default(0)
+  officeLocation  String  @default("")
+  offersInPerson  Boolean @default(true)
+  offersVideo     Boolean @default(true)
+  offersPhone     Boolean @default(true)
+  user            User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Weekly working hours. weekday: 0 = Sunday ... 6 = Saturday. Times are "HH:MM" (Africa/Accra = UTC).
+model Availability {
+  id           String @id @default(cuid())
+  counsellorId String
+  weekday      Int
+  startTime    String
+  endTime      String
+  counsellor   User   @relation(fields: [counsellorId], references: [id], onDelete: Cascade)
+
+  @@unique([counsellorId, weekday])
+}
+
+model Appointment {
+  id           String            @id @default(cuid())
+  studentId    String
+  counsellorId String
+  startsAt     DateTime
+  endsAt       DateTime
+  sessionType  SessionType
+  status       AppointmentStatus @default(SCHEDULED)
+  reason       String            @default("")
+  meetingLink  String?
+  createdAt    DateTime          @default(now())
+  cancelledAt  DateTime?
+  counsellor   User              @relation("CounsellorAppointments", fields: [counsellorId], references: [id], onDelete: Cascade)
+  student      User              @relation("StudentAppointments", fields: [studentId], references: [id], onDelete: Cascade)
+  notes        SessionNote[]
+
+  @@index([counsellorId, startsAt])
+  @@index([studentId, startsAt])
+}
+
+/// Private counsellor notes. Only the counsellor who owns the appointment can read them.
+model SessionNote {
+  id            String      @id @default(cuid())
+  appointmentId String
+  authorId      String
+  content       String
+  createdAt     DateTime    @default(now())
+  /// Set when the counsellor corrects the note, so the record shows it was changed.
+  editedAt      DateTime?
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  author        User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model Conversation {
+  id           String    @id @default(cuid())
+  studentId    String
+  counsellorId String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  counsellor   User      @relation("CounsellorConversations", fields: [counsellorId], references: [id], onDelete: Cascade)
+  student      User      @relation("StudentConversations", fields: [studentId], references: [id], onDelete: Cascade)
+  messages     Message[]
+
+  @@unique([studentId, counsellorId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderId       String
+  body           String
+  createdAt      DateTime     @default(now())
+  readAt         DateTime?
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+/// userId is null when the student chose not to save the result (anonymous screening).
+model ScreeningResult {
+  id         String     @id @default(cuid())
+  userId     String?
+  instrument Instrument
+  score      Int
+  severity   String
+  riskFlag   Boolean    @default(false)
+  createdAt  DateTime   @default(now())
+  user       User?      @relation(fields: [userId], references: [id])
+}
+
+model Resource {
+  id              String       @id @default(cuid())
+  slug            String       @unique
+  title           String
+  category        String
+  summary         String
+  body            String
+  type            ResourceType @default(ARTICLE)
+  url             String?
+  durationMinutes Int          @default(5)
+  published       Boolean      @default(true)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  favourites      Favourite[]
+}
+
+model Favourite {
+  userId     String
+  resourceId String
+  createdAt  DateTime @default(now())
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, resourceId])
+}
+
+model ChatSession {
+  id        String        @id @default(cuid())
+  userId    String
+  title     String
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  messages  ChatMessage[]
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ChatMessage {
+  id        String      @id @default(cuid())
+  sessionId String
+  role      ChatRole
+  content   String
+  createdAt DateTime    @default(now())
+  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+/// Anonymous community threads. Authors are stored for safety and moderation,
+/// but other users only ever see a pseudonym.
+model Thread {
+  id        String       @id @default(cuid())
+  authorId  String
+  topic     String
+  title     String
+  body      String
+  hidden    Boolean      @default(false)
+  flagged   Boolean      @default(false)
+  createdAt DateTime     @default(now())
+  replies   Reply[]
+  reports   Report[]
+  author    User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  likes     ThreadLike[]
+
+  @@index([topic, createdAt])
+}
+
+model Reply {
+  id        String   @id @default(cuid())
+  threadId  String
+  authorId  String
+  body      String
+  hidden    Boolean  @default(false)
+  flagged   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  thread    Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  reports   Report[]
+}
+
+model ThreadLike {
+  userId   String
+  threadId String
+  thread   Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, threadId])
+}
+
+model Report {
+  id         String   @id @default(cuid())
+  reporterId String
+  threadId   String?
+  replyId    String?
+  reason     String
+  resolved   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  reply      Reply?   @relation(fields: [replyId], references: [id], onDelete: Cascade)
+  reporter   User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  thread     Thread?  @relation(fields: [threadId], references: [id], onDelete: Cascade)
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  details   String?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id])
+
+  @@index([createdAt])
+}
+
+/// Daily mood check-in from the self-check page (1 = struggling ... 5 = great). One per user per day.
+model MoodEntry {
+  id        String   @id @default(cuid())
+  userId    String
+  day       String
+  mood      Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+}
+
+/// A single day a counsellor is away (leave, illness, training). No bookings can be made that day.
+model TimeOff {
+  id           String   @id @default(cuid())
+  counsellorId String
+  /// Day in Accra time, "YYYY-MM-DD"
+  day          String
+  note         String   @default("")
+  createdAt    DateTime @default(now())
+  counsellor   User     @relation(fields: [counsellorId], references: [id], onDelete: Cascade)
+
+  @@unique([counsellorId, day])
+}
+
 enum Role {
   STUDENT
   COUNSELLOR
@@ -40,274 +309,4 @@ enum ChatRole {
 enum ResourceType {
   ARTICLE
   VIDEO
-}
-
-model User {
-  id            String   @id @default(cuid())
-  email         String   @unique
-  passwordHash  String
-  fullName      String
-  role          Role     @default(STUDENT)
-  studentNumber String?
-  isActive      Boolean  @default(true)
-  /// Set when an admin creates the account or resets the password; cleared when the user picks their own.
-  mustChangePassword Boolean   @default(false)
-  /// Logins from before this moment stop working (used after a password change or reset).
-  passwordChangedAt  DateTime?
-  /// Set for students added from an imported list. Until they activate, passwordHash is empty and they can't log in.
-  importedAt         DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  counsellorProfile       CounsellorProfile?
-  availability            Availability[]
-  timeOff                 TimeOff[]
-  studentAppointments     Appointment[]      @relation("StudentAppointments")
-  counsellorAppointments  Appointment[]      @relation("CounsellorAppointments")
-  notes                   SessionNote[]
-  studentConversations    Conversation[]     @relation("StudentConversations")
-  counsellorConversations Conversation[]     @relation("CounsellorConversations")
-  messages                Message[]
-  screenings              ScreeningResult[]
-  favourites              Favourite[]
-  chatSessions            ChatSession[]
-  threads                 Thread[]
-  replies                 Reply[]
-  likes                   ThreadLike[]
-  reports                 Report[]
-  activity                ActivityLog[]
-  moods                   MoodEntry[]
-
-  @@index([studentNumber])
-}
-
-model CounsellorProfile {
-  userId          String  @id
-  user            User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  specialization  String  @default("")
-  bio             String  @default("")
-  yearsExperience Int     @default(0)
-  officeLocation  String  @default("")
-  offersInPerson  Boolean @default(true)
-  offersVideo     Boolean @default(true)
-  offersPhone     Boolean @default(true)
-}
-
-/// Weekly working hours. weekday: 0 = Sunday ... 6 = Saturday. Times are "HH:MM" (Africa/Accra = UTC).
-model Availability {
-  id           String @id @default(cuid())
-  counsellorId String
-  counsellor   User   @relation(fields: [counsellorId], references: [id], onDelete: Cascade)
-  weekday      Int
-  startTime    String
-  endTime      String
-
-  @@unique([counsellorId, weekday])
-}
-
-model Appointment {
-  id           String            @id @default(cuid())
-  studentId    String
-  student      User              @relation("StudentAppointments", fields: [studentId], references: [id], onDelete: Cascade)
-  counsellorId String
-  counsellor   User              @relation("CounsellorAppointments", fields: [counsellorId], references: [id], onDelete: Cascade)
-  startsAt     DateTime
-  endsAt       DateTime
-  sessionType  SessionType
-  status       AppointmentStatus @default(SCHEDULED)
-  reason       String            @default("")
-  meetingLink  String?
-  createdAt    DateTime          @default(now())
-  cancelledAt  DateTime?
-  notes        SessionNote[]
-
-  @@index([counsellorId, startsAt])
-  @@index([studentId, startsAt])
-}
-
-/// Private counsellor notes. Only the counsellor who owns the appointment can read them.
-model SessionNote {
-  id            String      @id @default(cuid())
-  appointmentId String
-  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
-  authorId      String
-  author        User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  content       String
-  createdAt     DateTime    @default(now())
-  /// Set when the counsellor corrects the note, so the record shows it was changed.
-  editedAt      DateTime?
-}
-
-model Conversation {
-  id           String    @id @default(cuid())
-  studentId    String
-  student      User      @relation("StudentConversations", fields: [studentId], references: [id], onDelete: Cascade)
-  counsellorId String
-  counsellor   User      @relation("CounsellorConversations", fields: [counsellorId], references: [id], onDelete: Cascade)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  messages     Message[]
-
-  @@unique([studentId, counsellorId])
-}
-
-model Message {
-  id             String       @id @default(cuid())
-  conversationId String
-  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  senderId       String
-  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
-  body           String
-  createdAt      DateTime     @default(now())
-  readAt         DateTime?
-
-  @@index([conversationId, createdAt])
-}
-
-/// userId is null when the student chose not to save the result (anonymous screening).
-model ScreeningResult {
-  id         String     @id @default(cuid())
-  userId     String?
-  user       User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
-  instrument Instrument
-  score      Int
-  severity   String
-  riskFlag   Boolean    @default(false)
-  createdAt  DateTime   @default(now())
-}
-
-model Resource {
-  id              String       @id @default(cuid())
-  slug            String       @unique
-  title           String
-  category        String
-  summary         String
-  body            String
-  type            ResourceType @default(ARTICLE)
-  url             String?
-  durationMinutes Int          @default(5)
-  published       Boolean      @default(true)
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
-  favourites      Favourite[]
-}
-
-model Favourite {
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  resourceId String
-  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
-  createdAt  DateTime @default(now())
-
-  @@id([userId, resourceId])
-}
-
-model ChatSession {
-  id        String        @id @default(cuid())
-  userId    String
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title     String
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
-  messages  ChatMessage[]
-}
-
-model ChatMessage {
-  id        String      @id @default(cuid())
-  sessionId String
-  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  role      ChatRole
-  content   String
-  createdAt DateTime    @default(now())
-}
-
-/// Anonymous community threads. Authors are stored for safety and moderation,
-/// but other users only ever see a pseudonym.
-model Thread {
-  id        String       @id @default(cuid())
-  authorId  String
-  author    User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  topic     String
-  title     String
-  body      String
-  hidden    Boolean      @default(false)
-  flagged   Boolean      @default(false)
-  createdAt DateTime     @default(now())
-  replies   Reply[]
-  likes     ThreadLike[]
-  reports   Report[]
-
-  @@index([topic, createdAt])
-}
-
-model Reply {
-  id        String   @id @default(cuid())
-  threadId  String
-  thread    Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
-  authorId  String
-  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  body      String
-  hidden    Boolean  @default(false)
-  flagged   Boolean  @default(false)
-  createdAt DateTime @default(now())
-  reports   Report[]
-}
-
-model ThreadLike {
-  userId   String
-  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  threadId String
-  thread   Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
-
-  @@id([userId, threadId])
-}
-
-model Report {
-  id         String   @id @default(cuid())
-  reporterId String
-  reporter   User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
-  threadId   String?
-  thread     Thread?  @relation(fields: [threadId], references: [id], onDelete: Cascade)
-  replyId    String?
-  reply      Reply?   @relation(fields: [replyId], references: [id], onDelete: Cascade)
-  reason     String
-  resolved   Boolean  @default(false)
-  createdAt  DateTime @default(now())
-}
-
-model ActivityLog {
-  id        String   @id @default(cuid())
-  userId    String?
-  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  action    String
-  details   String?
-  createdAt DateTime @default(now())
-
-  @@index([createdAt])
-}
-
-/// Daily mood check-in from the self-check page (1 = struggling ... 5 = great). One per user per day.
-model MoodEntry {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  day       String   // "YYYY-MM-DD" in Africa/Accra time
-  mood      Int
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([userId, day])
-}
-
-/// A single day a counsellor is away (leave, illness, training). No bookings can be made that day.
-model TimeOff {
-  id           String   @id @default(cuid())
-  counsellorId String
-  counsellor   User     @relation(fields: [counsellorId], references: [id], onDelete: Cascade)
-  /// Day in Accra time, "YYYY-MM-DD"
-  day          String
-  note         String   @default("")
-  createdAt    DateTime @default(now())
-
-  @@unique([counsellorId, day])
 }

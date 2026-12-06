@@ -1,4 +1,4 @@
-// Shapes returned by the FastAPI backend (backend/app/schemas). Dates are ISO strings in UTC.
+// Shapes returned by the EduTherapy API (edutherapy-api: app/schemas). Dates are ISO strings in UTC.
 
 export type Role = "STUDENT" | "COUNSELLOR" | "ADMIN";
 export type SessionType = "IN_PERSON" | "VIDEO" | "PHONE";
