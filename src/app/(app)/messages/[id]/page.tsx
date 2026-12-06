@@ -5,12 +5,10 @@ import type { ConversationDetail } from "@/lib/api-types";
 import { requireUser } from "@/lib/auth";
 import { sendMessage } from "@/actions/messages";
 import { SESSION_TYPE_LABEL, fmtDateTime } from "@/lib/format";
-import { dayLabel, fmtTime, toDayKeyAccra } from "@/lib/chat-format";
 import { Avatar } from "@/components/chat/Avatar";
 import { Composer } from "@/components/chat/Composer";
-import { BackIcon, CalendarIcon, CheckCheckIcon, CheckIcon } from "@/components/chat/Icons";
-import { ScrollToBottom } from "@/components/chat/ScrollToBottom";
-import { EmptyState } from "@/components/Illustrations";
+import { BackIcon, CalendarIcon } from "@/components/chat/Icons";
+import { ChatThread } from "@/components/chat/ChatThread";
 
 export default async function ConversationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -38,10 +36,6 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   const nextSession = convo.nextSession
     ? { ...convo.nextSession, startsAt: new Date(convo.nextSession.startsAt) }
     : null;
-  const messages = convo.messages.map((m) => ({ ...m, createdAt: new Date(m.createdAt) }));
-
-  let lastDay = "";
-  let lastSender = "";
 
   return (
     <>
@@ -89,62 +83,19 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
         </div>
       )}
 
-      <div className="chat-scroll" id="chat-scroll">
-        {messages.length === 0 && (
-          <EmptyState
-            art="chat"
-            title="Start the conversation"
-            text={
-              isStudent
-                ? "Say hello and tell your counsellor a little about what you'd like help with. Only you and this counsellor can see these messages."
-                : "No messages yet."
-            }
-          />
-        )}
-
-        {messages.map((m) => {
-          const mine = m.senderId === user.id;
-          const day = toDayKeyAccra(m.createdAt);
-          const newDay = day !== lastDay;
-          const startsRun = newDay || m.senderId !== lastSender;
-          lastDay = day;
-          lastSender = m.senderId;
-          return (
-            <div key={m.id}>
-              {newDay && (
-                <div className="day-divider">
-                  <span>{dayLabel(m.createdAt)}</span>
-                </div>
-              )}
-              {m.id === firstUnreadId && (
-                <div className="unread-divider">
-                  <span>
-                    {unreadCount} unread message{unreadCount === 1 ? "" : "s"}
-                  </span>
-                </div>
-              )}
-              {startsRun && !newDay && <div className="msg-gap" />}
-              <div className={`msg-row${mine ? " mine" : ""}`}>
-                {/* One-to-one chat: no avatars or names beside bubbles; the first bubble in a run gets a tail */}
-                <div className={`bubble ${mine ? "bubble-me" : "bubble-them"}${startsRun ? " has-tail" : ""}`}>
-                  <span className="bubble-text">{m.body}</span>
-                  <span className="bubble-foot">
-                    {fmtTime(m.createdAt)}
-                    {mine && (
-                      <span className={m.readAt ? "ticks-read" : "ticks"} title={m.readAt ? "Read" : "Sent"}>
-                        {m.readAt ? <CheckCheckIcon /> : <CheckIcon />}
-                      </span>
-                    )}
-                  </span>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <Composer action={sendMessage} hidden={{ conversationId: convo.id }} />
-      <ScrollToBottom targetId="chat-scroll" watch={messages.length} />
+      <ChatThread
+        myId={user.id}
+        messages={convo.messages}
+        firstUnreadId={firstUnreadId}
+        unreadCount={unreadCount}
+        emptyTitle="Start the conversation"
+        emptyText={
+          isStudent
+            ? "Say hello and tell your counsellor a little about what you'd like help with. Only you and this counsellor can see these messages."
+            : "No messages yet."
+        }
+        footer={<Composer action={sendMessage} hidden={{ conversationId: convo.id }} />}
+      />
     </>
   );
 }

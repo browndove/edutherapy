@@ -9,39 +9,45 @@ datasource db {
 }
 
 model User {
-  id                      String             @id @default(cuid())
-  email                   String             @unique
-  passwordHash            String
-  fullName                String
-  role                    Role               @default(STUDENT)
-  studentNumber           String?
-  isActive                Boolean            @default(true)
-  createdAt               DateTime           @default(now())
-  updatedAt               DateTime           @updatedAt
+  id                                                    String             @id @default(cuid())
+  email                                                 String             @unique
+  passwordHash                                          String
+  fullName                                              String
+  role                                                  Role               @default(STUDENT)
+  studentNumber                                         String?
+  isActive                                              Boolean            @default(true)
+  createdAt                                             DateTime           @default(now())
+  updatedAt                                             DateTime           @updatedAt
   /// Set for students added from an imported list. Until they activate, passwordHash is empty and they can't log in.
-  importedAt              DateTime?
+  importedAt                                            DateTime?
   /// Set when an admin creates the account or resets the password; cleared when the user picks their own.
-  mustChangePassword      Boolean            @default(false)
+  mustChangePassword                                    Boolean            @default(false)
   /// Logins from before this moment stop working (used after a password change or reset).
-  passwordChangedAt       DateTime?
-  activity                ActivityLog[]
-  counsellorAppointments  Appointment[]      @relation("CounsellorAppointments")
-  studentAppointments     Appointment[]      @relation("StudentAppointments")
-  availability            Availability[]
-  chatSessions            ChatSession[]
-  counsellorConversations Conversation[]     @relation("CounsellorConversations")
-  studentConversations    Conversation[]     @relation("StudentConversations")
-  counsellorProfile       CounsellorProfile?
-  favourites              Favourite[]
-  messages                Message[]
-  moods                   MoodEntry[]
-  replies                 Reply[]
-  reports                 Report[]
-  screenings              ScreeningResult[]
-  notes                   SessionNote[]
-  threads                 Thread[]
-  likes                   ThreadLike[]
-  timeOff                 TimeOff[]
+  passwordChangedAt                                     DateTime?
+  activity                                              ActivityLog[]
+  counsellorAppointments                                Appointment[]      @relation("CounsellorAppointments")
+  studentAppointments                                   Appointment[]      @relation("StudentAppointments")
+  availability                                          Availability[]
+  Block_Block_blockedIdToUser                           Block[]            @relation("Block_blockedIdToUser")
+  Block_Block_blockerIdToUser                           Block[]            @relation("Block_blockerIdToUser")
+  chatSessions                                          ChatSession[]
+  counsellorConversations                               Conversation[]     @relation("CounsellorConversations")
+  studentConversations                                  Conversation[]     @relation("StudentConversations")
+  counsellorProfile                                     CounsellorProfile?
+  favourites                                            Favourite[]
+  messages                                              Message[]
+  moods                                                 MoodEntry[]
+  PeerConversation_PeerConversation_requestedByIdToUser PeerConversation[] @relation("PeerConversation_requestedByIdToUser")
+  PeerConversation_PeerConversation_userAIdToUser       PeerConversation[] @relation("PeerConversation_userAIdToUser")
+  PeerConversation_PeerConversation_userBIdToUser       PeerConversation[] @relation("PeerConversation_userBIdToUser")
+  PeerMessage                                           PeerMessage[]
+  replies                                               Reply[]
+  reports                                               Report[]
+  screenings                                            ScreeningResult[]
+  notes                                                 SessionNote[]
+  threads                                               Thread[]
+  likes                                                 ThreadLike[]
+  timeOff                                               TimeOff[]
 
   @@index([studentNumber])
 }
@@ -277,6 +283,50 @@ model TimeOff {
   @@unique([counsellorId, day])
 }
 
+model Block {
+  id                         String   @id
+  blockerId                  String
+  blockedId                  String
+  createdAt                  DateTime @default(now())
+  User_Block_blockedIdToUser User     @relation("Block_blockedIdToUser", fields: [blockedId], references: [id], onDelete: Cascade)
+  User_Block_blockerIdToUser User     @relation("Block_blockerIdToUser", fields: [blockerId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+model PeerConversation {
+  id                                        String        @id
+  userAId                                   String
+  userBId                                   String
+  requestedById                             String
+  status                                    PeerStatus    @default(PENDING)
+  note                                      String        @default("")
+  createdAt                                 DateTime      @default(now())
+  updatedAt                                 DateTime
+  acceptedAt                                DateTime?
+  User_PeerConversation_requestedByIdToUser User          @relation("PeerConversation_requestedByIdToUser", fields: [requestedById], references: [id], onDelete: Cascade)
+  User_PeerConversation_userAIdToUser       User          @relation("PeerConversation_userAIdToUser", fields: [userAId], references: [id], onDelete: Cascade)
+  User_PeerConversation_userBIdToUser       User          @relation("PeerConversation_userBIdToUser", fields: [userBId], references: [id], onDelete: Cascade)
+  PeerMessage                               PeerMessage[]
+
+  @@unique([userAId, userBId])
+  @@index([userBId])
+}
+
+model PeerMessage {
+  id               String           @id
+  conversationId   String
+  senderId         String
+  body             String
+  createdAt        DateTime         @default(now())
+  readAt           DateTime?
+  PeerConversation PeerConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  User             User             @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
 enum Role {
   STUDENT
   COUNSELLOR
@@ -309,4 +359,10 @@ enum ChatRole {
 enum ResourceType {
   ARTICLE
   VIDEO
+}
+
+enum PeerStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
 }

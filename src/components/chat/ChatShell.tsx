@@ -17,6 +17,8 @@ export type ChatListItem = {
   avatarLabel?: string;
   /** Optional section heading, e.g. "Today" or "Older" (used by the Ama list). */
   group?: string;
+  /** Small label after the name, e.g. "Student" for chats with other students. */
+  tag?: string;
 };
 
 /**
@@ -31,6 +33,7 @@ export function ChatShell({
   newLabel,
   emptyText,
   aiList = false,
+  listTop,
   children,
 }: {
   title: string;
@@ -40,27 +43,35 @@ export function ChatShell({
   newLabel?: string;
   emptyText: string;
   aiList?: boolean;
+  /** Shown above the list, e.g. a "Chat requests" link. */
+  listTop?: ReactNode;
   children: ReactNode;
 }) {
   const pathname = usePathname();
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [filter, setFilter] = useState<"all" | "unread" | "counsellors" | "students">("all");
 
-  const activeId = pathname.startsWith(`${basePath}/`) ? pathname.slice(basePath.length + 1).split("/")[0] : null;
+  // The open chat is the item whose link matches the address (works for /messages/x and /messages/peer/x).
+  const activeId = items.find((i) => pathname === i.href || pathname.startsWith(`${i.href}/`))?.id ?? null;
+  const onChatPage = pathname.startsWith(`${basePath}/`);
+  const hasStudentChats = items.some((i) => i.tag === "Student");
   const unreadTotal = items.filter((i) => i.unread > 0).length;
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return items.filter(
       (i) =>
-        (filter === "all" || i.unread > 0) &&
+        (filter === "all" ||
+          (filter === "unread" && i.unread > 0) ||
+          (filter === "students" && i.tag === "Student") ||
+          (filter === "counsellors" && i.tag !== "Student")) &&
         (!q || i.name.toLowerCase().includes(q) || i.preview.toLowerCase().includes(q)),
     );
   }, [items, query, filter]);
 
   return (
     // On phones only one pane fits. Ama always opens the conversation pane; Messages shows the list until one is picked.
-    <div className={`chat-app${activeId || aiList ? " has-active" : ""}`}>
+    <div className={`chat-app${onChatPage || aiList ? " has-active" : ""}`}>
       <section className="chat-list" aria-label={title}>
         <div className="chat-list-head">
           <h2>{title}</h2>
@@ -98,9 +109,28 @@ export function ChatShell({
             >
               Unread {unreadTotal > 0 && <span className="count">{unreadTotal}</span>}
             </button>
+            {hasStudentChats && (
+              <>
+                <button
+                  type="button"
+                  className={`chat-filter${filter === "counsellors" ? " active" : ""}`}
+                  onClick={() => setFilter("counsellors")}
+                >
+                  Counsellors
+                </button>
+                <button
+                  type="button"
+                  className={`chat-filter${filter === "students" ? " active" : ""}`}
+                  onClick={() => setFilter("students")}
+                >
+                  Students
+                </button>
+              </>
+            )}
           </div>
         )}
 
+        {listTop}
         <div className="chat-items">
           {visible.length === 0 && <p className="chat-list-empty">{query ? "No matches." : emptyText}</p>}
           {visible.map((item, index) => (
@@ -115,7 +145,10 @@ export function ChatShell({
               {!aiList && <Avatar name={item.name} seed={item.avatarSeed} label={item.avatarLabel} />}
               <span className="chat-item-main">
                 <span className="chat-item-top">
-                  <span className="chat-item-name">{item.name}</span>
+                  <span className="chat-item-name">
+                    {item.name}
+                    {item.tag && <span className="chat-tag">{item.tag}</span>}
+                  </span>
                   <span className={`chat-item-time${item.unread ? " unread" : ""}`}>{item.time}</span>
                 </span>
                 <span className="chat-item-bottom">

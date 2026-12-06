@@ -41,7 +41,7 @@ export function LiveUpdates() {
       ws.onmessage = (e) => {
         try {
           const event = JSON.parse(e.data);
-          if (event.type === "message" || event.type === "read") router.refresh();
+          if (event.type === "message" || event.type === "read" || event.type === "request") router.refresh();
         } catch {}
       };
       ws.onclose = () => {
