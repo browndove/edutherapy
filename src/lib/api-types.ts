@@ -1,0 +1,34 @@
+// Shapes returned by the FastAPI backend (backend/app/schemas). Dates are ISO strings in UTC.
+
+export type Role = "STUDENT" | "COUNSELLOR" | "ADMIN";
+export type SessionType = "IN_PERSON" | "VIDEO" | "PHONE";
+
+export type Person = { id: string; fullName: string; role: Role; subtitle: string };
+
+export type ApiMessage = {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
+  readAt: string | null;
+};
+
+export type ConversationSummary = {
+  id: string;
+  other: Person;
+  lastMessage: ApiMessage | null;
+  unread: number;
+  updatedAt: string;
+};
+
+export type ConversationDetail = {
+  id: string;
+  studentId: string;
+  counsellorId: string;
+  other: Person;
+  messages: ApiMessage[];
+  firstUnreadId: string | null;
+  unreadCount: number;
+  nextSession: { id: string; startsAt: string; endsAt: string; sessionType: SessionType; meetingLink: string | null } | null;
+};
