@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { ComposeIcon, PlusIcon, SearchIcon } from "./Icons";
 
@@ -55,6 +55,37 @@ export function ChatShell({
   const activeId = items.find((i) => pathname === i.href || pathname.startsWith(`${i.href}/`))?.id ?? null;
   const onChatPage = pathname.startsWith(`${basePath}/`);
   const hasStudentChats = items.some((i) => i.tag === "Student");
+
+  // Phones: an open chat fills the screen (like WhatsApp) and follows the visible area while the
+  // keyboard is open, so the page underneath never scrolls or jumps.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!onChatPage) {
+      root.classList.remove("chat-open", "kb-open");
+      return;
+    }
+    root.classList.add("chat-open");
+    const vv = window.visualViewport;
+    const update = () => {
+      const h = vv ? vv.height : window.innerHeight;
+      root.style.setProperty("--vv-h", `${h}px`);
+      root.style.setProperty("--vv-top", `${vv ? vv.offsetTop : 0}px`);
+      root.classList.toggle("kb-open", h < window.innerHeight * 0.8);
+      // If you were reading the newest messages, keep them in view as the space changes.
+      const sc = document.getElementById("chat-scroll");
+      if (sc && sc.scrollHeight - sc.scrollTop - sc.clientHeight < 200) sc.scrollTop = sc.scrollHeight;
+    };
+    update();
+    vv?.addEventListener("resize", update);
+    vv?.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    return () => {
+      vv?.removeEventListener("resize", update);
+      vv?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      root.classList.remove("chat-open", "kb-open");
+    };
+  }, [onChatPage]);
   const unreadTotal = items.filter((i) => i.unread > 0).length;
 
   const visible = useMemo(() => {

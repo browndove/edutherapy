@@ -1,18 +1,8 @@
 "use client";
 
-import { useRef, type KeyboardEvent } from "react";
-import { useFormStatus } from "react-dom";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { SendIcon } from "./Icons";
 import { EmojiPicker } from "./EmojiPicker";
-
-function SendButton() {
-  const { pending } = useFormStatus();
-  return (
-    <button type="submit" className="icon-btn primary" disabled={pending} aria-label="Send message">
-      <SendIcon />
-    </button>
-  );
-}
 
 /** Message box for server-action forms. Enter sends, Shift+Enter adds a new line. */
 export function Composer({
@@ -26,6 +16,19 @@ export function Composer({
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
+  const [hasText, setHasText] = useState(false);
+
+  // Clear the box the moment Send is pressed (the message shows instantly in the chat),
+  // then hand the captured text to the real action.
+  function submit(fd: FormData) {
+    if (!String(fd.get("body") ?? "").trim()) return;
+    if (textRef.current) {
+      textRef.current.value = "";
+      autoGrow(textRef.current);
+    }
+    setHasText(false);
+    return action(fd);
+  }
 
   /** Put the emoji where the cursor is (or at the end), keep the cursor after it. */
   function insertEmoji(emoji: string) {
@@ -35,9 +38,13 @@ export function Composer({
     const end = el.selectionEnd ?? el.value.length;
     el.value = el.value.slice(0, start) + emoji + el.value.slice(end);
     const caret = start + emoji.length;
-    el.focus();
-    el.setSelectionRange(caret, caret);
+    // On touch screens, don't pop the keyboard open just because an emoji was picked.
+    if (window.matchMedia("(pointer: fine)").matches) {
+      el.focus();
+      el.setSelectionRange(caret, caret);
+    }
     autoGrow(el);
+    setHasText(true);
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -54,7 +61,7 @@ export function Composer({
 
   return (
     <div className="composer-wrap">
-      <form ref={formRef} action={action} className="composer">
+      <form ref={formRef} action={submit} className="composer">
         {Object.entries(hidden).map(([k, v]) => (
           <input key={k} type="hidden" name={k} value={v} />
         ))}
@@ -65,12 +72,16 @@ export function Composer({
           placeholder={placeholder}
           rows={1}
           maxLength={2000}
-          required
           onKeyDown={onKeyDown}
-          onInput={(e) => autoGrow(e.currentTarget)}
+          onInput={(e) => {
+            autoGrow(e.currentTarget);
+            setHasText(!!e.currentTarget.value.trim());
+          }}
           aria-label="Message"
         />
-        <SendButton />
+        <button type="submit" className="icon-btn primary" disabled={!hasText} aria-label="Send message">
+          <SendIcon />
+        </button>
       </form>
     </div>
   );

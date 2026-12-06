@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { sendMessage } from "@/actions/messages";
 import { SESSION_TYPE_LABEL, fmtDateTime } from "@/lib/format";
 import { Avatar } from "@/components/chat/Avatar";
-import { Composer } from "@/components/chat/Composer";
+import { PresenceLine } from "@/components/chat/Presence";
 import { BackIcon, CalendarIcon } from "@/components/chat/Icons";
 import { ChatThread } from "@/components/chat/ChatThread";
 
@@ -46,7 +46,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
         <Avatar name={other.fullName} seed={other.id} size="md" />
         <div className="chat-head-info">
           <div className="chat-head-name">{other.fullName}</div>
-          <div className="chat-head-sub">{subtitle}</div>
+          <PresenceLine userId={other.id} initial={convo.presence} fallback={subtitle} />
         </div>
         <div className="chat-head-actions">
           {isStudent ? (
@@ -94,7 +94,8 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
             ? "Say hello and tell your counsellor a little about what you'd like help with. Only you and this counsellor can see these messages."
             : "No messages yet."
         }
-        footer={<Composer action={sendMessage} hidden={{ conversationId: convo.id }} />}
+        send={sendMessage}
+        hidden={{ conversationId: convo.id }}
       />
     </>
   );

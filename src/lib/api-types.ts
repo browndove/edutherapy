@@ -5,6 +5,8 @@ export type SessionType = "IN_PERSON" | "VIDEO" | "PHONE";
 
 export type Person = { id: string; fullName: string; role: Role; subtitle: string };
 
+export type Presence = { online: boolean; lastSeenAt: string | null };
+
 export type ApiMessage = {
   id: string;
   conversationId: string;
@@ -31,6 +33,7 @@ export type ConversationDetail = {
   firstUnreadId: string | null;
   unreadCount: number;
   nextSession: { id: string; startsAt: string; endsAt: string; sessionType: SessionType; meetingLink: string | null } | null;
+  presence: Presence;
 };
 
 // Student-to-student chats
@@ -55,4 +58,5 @@ export type PeerChatDetail = {
   unreadCount: number;
   blockedByMe: boolean;
   canMessage: boolean;
+  presence: Presence;
 };

@@ -41,6 +41,8 @@ export function LiveUpdates() {
       ws.onmessage = (e) => {
         try {
           const event = JSON.parse(e.data);
+          // Let other parts of the page react (e.g. the online dot) without reloading anything.
+          window.dispatchEvent(new CustomEvent("et:live", { detail: event }));
           if (event.type === "message" || event.type === "read" || event.type === "request") router.refresh();
         } catch {}
       };
