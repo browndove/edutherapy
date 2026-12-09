@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
-import { saveMood } from "@/actions/mood";
+import { useRef, useState, useTransition } from "react";
+import { checkIn } from "@/actions/mood";
 import { MOODS } from "@/lib/mood";
 import { MoodFace } from "@/components/MoodFace";
 import { CrisisNotice } from "@/components/CrisisNotice";
@@ -11,16 +11,21 @@ import { CrisisNotice } from "@/components/CrisisNotice";
 export function MoodPicker({ initial, loggedIn }: { initial: number | null; loggedIn: boolean }) {
   const [selected, setSelected] = useState<number | null>(initial);
   const [saved, setSaved] = useState(Boolean(initial));
+  const [note, setNote] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const latest = useRef(0);
   const mood = MOODS.find((m) => m.value === selected);
 
   function choose(value: number) {
     setSelected(value);
     setSaved(false);
-    if (!loggedIn) return;
+    setNote(null);
+    const request = ++latest.current;
     start(async () => {
-      const res = await saveMood(value);
+      const res = await checkIn(value);
+      if (request !== latest.current) return; // a newer tap is in flight
       setSaved(res.saved);
+      setNote(res.note);
     });
   }
 
@@ -44,8 +49,12 @@ export function MoodPicker({ initial, loggedIn }: { initial: number | null; logg
         ))}
       </div>
       <p className="checkin-note" aria-live="polite">
-        {mood ? mood.note : "Tap the face that's closest to how you feel right now."}
-        {mood && loggedIn && (pending ? " Saving..." : saved ? " Saved to your check-ins." : "")}
+        {!mood
+          ? "Tap the face that's closest to how you feel right now."
+          : pending
+            ? "Ama is thinking about what you shared..."
+            : (note ?? mood.note)}
+        {mood && loggedIn && !pending && saved && " Saved to your check-ins."}
         {mood && !loggedIn && (
           <>
             {" "}

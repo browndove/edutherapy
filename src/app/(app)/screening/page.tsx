@@ -18,14 +18,18 @@ import {
   WindIcon,
 } from "@/components/chat/Icons";
 import { MoodPicker } from "./MoodPicker";
+import { Suspense } from "react";
+import { aiCheckInQuestion } from "@/lib/checkin-ai";
+import { checkInContext, partOfDay } from "@/lib/checkin-context";
 import { GlassIcon } from "@/components/GlassIcon";
 import { ScreeningForm } from "./ScreeningForm";
 
 const DAY = 86400000;
 
-function partOfDay(d: Date) {
-  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", hour12: false }).format(d));
-  return h < 12 ? "morning" : h < 17 ? "afternoon" : "evening";
+/** AI-written check-in question, different on each visit; streamed in after the page loads. */
+async function CheckInQuestion({ userId }: { userId: string | null }) {
+  const question = await aiCheckInQuestion(await checkInContext(userId));
+  return <h1>{question ?? "How are you feeling today?"}</h1>;
 }
 
 export default async function ScreeningPage({ searchParams }: { searchParams: Promise<{ tool?: string }> }) {
@@ -60,7 +64,9 @@ export default async function ScreeningPage({ searchParams }: { searchParams: Pr
       <section className="checkin">
         <Watermark corner="tr" size={320} />
         <span className="checkin-when">{weekday} {partOfDay(now)}</span>
-        <h1>How are you feeling today?</h1>
+        <Suspense fallback={<h1>How are you feeling today?</h1>}>
+          <CheckInQuestion userId={isStudent && user ? user.id : null} />
+        </Suspense>
         <MoodPicker initial={byDay.get(todayKey) ?? null} loggedIn={isStudent} />
       </section>
 
