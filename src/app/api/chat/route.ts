@@ -28,37 +28,69 @@ The student's latest message may indicate risk of harm. Prioritise their immedia
 
 type ApiMessage = { role: "user" | "assistant"; content: string };
 
+const FALLBACK_ERROR =
+  "Sorry, I couldn't respond just now. Please try again in a moment. If you need to talk to someone now, you can message or book a counsellor.";
+
+// DeepSeek (OpenAI-compatible chat completions).
+async function askDeepSeek(apiKey: string, system: string, messages: ApiMessage[]): Promise<string | null> {
+  const res = await fetch("https://api.deepseek.com/chat/completions", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model: process.env.DEEPSEEK_MODEL || "deepseek-chat",
+      max_tokens: 600,
+      messages: [{ role: "system", content: system }, ...messages],
+    }),
+  });
+  if (!res.ok) {
+    console.error("DeepSeek request failed", res.status, await res.text());
+    return null;
+  }
+  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+  return data.choices?.[0]?.message?.content?.trim() ?? "";
+}
+
+// Anthropic Messages API.
+async function askClaude(apiKey: string, system: string, messages: ApiMessage[]): Promise<string | null> {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": apiKey,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: process.env.AI_MODEL || "claude-haiku-5-5",
+      max_tokens: 600,
+      system,
+      messages,
+    }),
+  });
+  if (!res.ok) {
+    console.error("Anthropic request failed", res.status, await res.text());
+    return null;
+  }
+  const data = (await res.json()) as { content?: { type: string; text?: string }[] };
+  return (data.content ?? [])
+    .filter((c) => c.type === "text" && c.text)
+    .map((c) => c.text)
+    .join("\n")
+    .trim();
+}
+
 async function askAma(messages: ApiMessage[], crisis: boolean): Promise<string> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
+  const deepseekKey = process.env.DEEPSEEK_API_KEY;
+  const anthropicKey = process.env.ANTHROPIC_API_KEY;
+  if (!deepseekKey && !anthropicKey) {
     return "Ama isn't switched on yet: the site administrator needs to add an AI API key. In the meantime, you can browse the resources, try a self-check, or book a session with a counsellor.";
   }
 
+  const system = SYSTEM_PROMPT + (crisis ? CRISIS_ADDENDUM : "");
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: process.env.AI_MODEL || "claude-haiku-5-5",
-        max_tokens: 600,
-        system: SYSTEM_PROMPT + (crisis ? CRISIS_ADDENDUM : ""),
-        messages,
-      }),
-    });
-    if (!res.ok) {
-      console.error("AI request failed", res.status, await res.text());
-      return "Sorry, I couldn't respond just now. Please try again in a moment. If you need to talk to someone now, you can message or book a counsellor.";
-    }
-    const data = (await res.json()) as { content?: { type: string; text?: string }[] };
-    const text = (data.content ?? [])
-      .filter((c) => c.type === "text" && c.text)
-      .map((c) => c.text)
-      .join("\n")
-      .trim();
+    const text = deepseekKey
+      ? await askDeepSeek(deepseekKey, system, messages)
+      : await askClaude(anthropicKey!, system, messages);
+    if (text === null) return FALLBACK_ERROR;
     return text || "I'm here. Could you tell me a little more?";
   } catch (err) {
     console.error("AI request error", err);
