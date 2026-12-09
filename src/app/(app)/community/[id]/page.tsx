@@ -2,20 +2,33 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { timeAgo } from "@/lib/format";
 import { pseudonym } from "@/lib/pseudonym";
-import { markFlagReviewed, replyToThread, reportPost, toggleLike } from "@/actions/community";
+import { markFlagReviewed, reportPost } from "@/actions/community";
 import { setPostHidden } from "@/actions/admin";
 import { CrisisNotice } from "@/components/CrisisNotice";
-import { SubmitButton } from "@/components/SubmitButton";
-import { ArrowLeftIcon, ChatIcon, FlagIcon, HeartIcon, LockIcon, UserSearchIcon } from "@/components/chat/Icons";
-import { Watermark } from "@/components/Illustrations";
+import { BackIcon, FlagIcon, LockIcon, ShieldIcon, UserSearchIcon } from "@/components/chat/Icons";
+import { PostActions } from "../PostActions";
+import { TwAvatar, hashtag, shortAgo, showTitle } from "../tw";
+import { ReplyBox } from "./ReplyBox";
 
-function displayName(role: string, authorId: string, threadId: string, isOp: boolean) {
+function displayName(role: string, authorId: string, threadId: string) {
   if (role === "ADMIN") return { name: "Moderator", staff: true };
   if (role === "COUNSELLOR") return { name: "ATU Counsellor", staff: true };
-  return { name: `${pseudonym(authorId, threadId)}${isOp ? " (author)" : ""}`, staff: false };
+  return { name: pseudonym(authorId, threadId), staff: false };
 }
+
+const fullTime = (d: Date) =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Accra",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  })
+    .format(d)
+    .replace(/\b(am|pm)\b/, (m) => m.toUpperCase());
 
 export default async function ThreadPage({
   params,
@@ -45,134 +58,143 @@ export default async function ThreadPage({
   });
   if (!thread || (thread.hidden && !isAdmin)) notFound();
 
-  const op = displayName(thread.author.role, thread.authorId, thread.id, false);
-  const liked = thread.likes.length > 0;
+  const op = displayName(thread.author.role, thread.authorId, thread.id);
+  const replyCount = thread.replies.filter((r) => !r.hidden).length;
+
+  const staffTools = (kind: "thread" | "reply", itemId: string, flagged: boolean, hidden: boolean) =>
+    (isStaff && flagged) || isAdmin ? (
+      <div className="tw-staff-tools">
+        {isStaff && flagged && (
+          <form action={markFlagReviewed}>
+            <input type="hidden" name="kind" value={kind} />
+            <input type="hidden" name="id" value={itemId} />
+            <button type="submit" className="tw-chip-btn">Mark followed up</button>
+          </form>
+        )}
+        {isAdmin && (
+          <form action={setPostHidden}>
+            <input type="hidden" name="kind" value={kind} />
+            <input type="hidden" name="id" value={itemId} />
+            <input type="hidden" name="hidden" value={hidden ? "false" : "true"} />
+            <button type="submit" className="tw-chip-btn danger">{hidden ? "Restore" : "Hide"}</button>
+          </form>
+        )}
+      </div>
+    ) : null;
 
   return (
-    <div className="bento">
-      <div className="span-12">
-        <Link href="/community" className="back-link"><ArrowLeftIcon /> Community</Link>
-      </div>
+    <div className="tw">
+      <div className="tw-feed">
+        <header className="tw-top tw-top-thread">
+          <Link href="/community" className="tw-back" aria-label="Back to Community">
+            <BackIcon size={20} />
+          </Link>
+          <h1>Post</h1>
+        </header>
 
-      {support && <div className="span-12"><CrisisNotice /></div>}
-      {reported && <p className="form-ok span-12">Thanks. A moderator will review this post.</p>}
+        {support && <div className="tw-notice"><CrisisNotice /></div>}
+        {reported && <p className="form-ok tw-notice">Thanks. A moderator will review this post.</p>}
 
-      <div className="span-8" style={{ display: "flex", flexDirection: "column", gap: "1.1rem" }}>
-      <article className="tile" style={{ padding: "1.7rem" }}>
-        <Watermark corner="br" size={200} />
-        <div className="post-meta">
-          <span className={`author${op.staff ? " author-staff" : ""}`}>{op.name}</span>
-          <span>{timeAgo(thread.createdAt)}</span>
-          <span className="badge">{thread.topic}</span>
-          {thread.hidden && <span className="badge badge-cancelled">Hidden</span>}
-          {isStaff && thread.flagged && <span className="badge badge-warn"><FlagIcon size={12} /> Follow up</span>}
-        </div>
-        <h1 style={{ margin: "0.3rem 0 0", fontSize: "1.6rem" }}>{thread.title}</h1>
-        <p className="post-body">{thread.body}</p>
-        <div className="row">
-          <form action={toggleLike}>
-            <input type="hidden" name="threadId" value={thread.id} />
-            <button type="submit" className="btn btn-small btn-ghost like-btn" aria-pressed={liked} aria-label={liked ? "Unlike" : "Like"}>
-              <HeartIcon /> {thread._count.likes}
-            </button>
-          </form>
-          {isStaff && thread.flagged && (
-            <form action={markFlagReviewed}>
-              <input type="hidden" name="kind" value="thread" />
-              <input type="hidden" name="id" value={thread.id} />
-              <button type="submit" className="btn btn-small btn-outline">Mark followed up</button>
-            </form>
-          )}
-          {isAdmin && (
-            <form action={setPostHidden}>
-              <input type="hidden" name="kind" value="thread" />
-              <input type="hidden" name="id" value={thread.id} />
-              <input type="hidden" name="hidden" value={thread.hidden ? "false" : "true"} />
-              <button type="submit" className="btn btn-small btn-danger">{thread.hidden ? "Restore" : "Hide"}</button>
-            </form>
-          )}
-          {thread.authorId !== user.id && (
-            <details className="report">
-              <summary><FlagIcon size={12} /> Report</summary>
-              <form action={reportPost}>
-                <input type="hidden" name="threadId" value={thread.id} />
-                <input type="text" name="reason" placeholder="What's wrong with this post?" maxLength={300} />
-                <button type="submit" className="btn btn-small btn-ghost">Send</button>
-              </form>
-            </details>
-          )}
-        </div>
-      </article>
-
-      <div className="tile">
-        <h2 className="tile-title"><span className="icon-circle"><ChatIcon size={18} /></span> {thread.replies.length} {thread.replies.length === 1 ? "reply" : "replies"}</h2>
-        {thread.replies.map((r) => {
-          const who = displayName(r.author.role, r.authorId, thread.id, r.authorId === thread.authorId);
-          return (
-            <div key={r.id} className="post">
-              <div className="post-meta">
-                <span className={`author${who.staff ? " author-staff" : ""}`}>{who.name}</span>
-                <span>{timeAgo(r.createdAt)}</span>
-                {r.hidden && <span className="badge badge-cancelled">Hidden</span>}
-                {isStaff && r.flagged && <span className="badge badge-warn"><FlagIcon size={12} /> Follow up</span>}
-              </div>
-              <p className="post-body">{r.body}</p>
-              <div className="row">
-                {isStaff && r.flagged && (
-                  <form action={markFlagReviewed}>
-                    <input type="hidden" name="kind" value="reply" />
-                    <input type="hidden" name="id" value={r.id} />
-                    <button type="submit" className="btn btn-small btn-outline">Mark followed up</button>
-                  </form>
-                )}
-                {isAdmin && (
-                  <form action={setPostHidden}>
-                    <input type="hidden" name="kind" value="reply" />
-                    <input type="hidden" name="id" value={r.id} />
-                    <input type="hidden" name="hidden" value={r.hidden ? "false" : "true"} />
-                    <button type="submit" className="btn btn-small btn-danger">{r.hidden ? "Restore" : "Hide"}</button>
-                  </form>
-                )}
-                {r.authorId !== user.id && (
-                  <details className="report">
-                    <summary><FlagIcon size={12} /> Report</summary>
-                    <form action={reportPost}>
-                      <input type="hidden" name="threadId" value={thread.id} />
-                      <input type="hidden" name="replyId" value={r.id} />
-                      <input type="text" name="reason" placeholder="What's wrong with this reply?" maxLength={300} />
-                      <button type="submit" className="btn btn-small btn-ghost">Send</button>
-                    </form>
-                  </details>
-                )}
-              </div>
+        <article className="tw-detail">
+          <div className="tw-detail-head">
+            <TwAvatar name={op.name} staff={op.staff} seed={`${op.name}${thread.id}`} big />
+            <div>
+              <strong className={op.staff ? "tw-staff" : ""}>
+                {op.name} {op.staff && <span className="tw-verified"><ShieldIcon size={13} /></span>}
+              </strong>
+              <Link href={`/community?topic=${encodeURIComponent(thread.topic)}`} className="tw-tag">{hashtag(thread.topic)}</Link>
             </div>
+            {thread.hidden && <span className="tw-flag">Hidden</span>}
+            {isStaff && thread.flagged && <span className="tw-flag"><FlagIcon size={11} /> Follow up</span>}
+          </div>
+          {showTitle(thread.title, thread.body) && <p className="tw-detail-title">{thread.title}</p>}
+          <p className="tw-detail-text">{thread.body}</p>
+          <p className="tw-detail-time">
+            <time dateTime={thread.createdAt.toISOString()}>{fullTime(thread.createdAt)}</time>
+          </p>
+          <div className="tw-detail-stats">
+            <span><strong>{replyCount}</strong> {replyCount === 1 ? "Reply" : "Replies"}</span>
+            <span><strong>{thread._count.likes}</strong> {thread._count.likes === 1 ? "Like" : "Likes"}</span>
+          </div>
+          <PostActions
+            threadId={thread.id}
+            href={`/community/${thread.id}`}
+            replies={replyCount}
+            likes={thread._count.likes}
+            liked={thread.likes.length > 0}
+            canReport={thread.authorId !== user.id}
+            big
+          />
+          {staffTools("thread", thread.id, thread.flagged, thread.hidden)}
+        </article>
+
+        <ReplyBox
+          threadId={thread.id}
+          replyingTo={op.name}
+          label={isStaff ? `Reply as ${isAdmin ? "Moderator" : "ATU Counsellor"}` : "Post your reply"}
+          staff={isStaff}
+        />
+
+        {thread.replies.map((r) => {
+          const who = displayName(r.author.role, r.authorId, thread.id);
+          const isOp = r.authorId === thread.authorId && !who.staff;
+          return (
+            <article key={r.id} className={`tw-post tw-reply${r.hidden ? " is-hidden" : ""}`}>
+              <TwAvatar name={who.name} staff={who.staff} seed={`${who.name}${thread.id}`} />
+              <div className="tw-main">
+                <div className="tw-head">
+                  <strong className={who.staff ? "tw-staff" : ""}>{who.name}</strong>
+                  {who.staff && <span className="tw-verified"><ShieldIcon size={13} /></span>}
+                  {isOp && <span className="tw-op">Author</span>}
+                  <span className="tw-sep">·</span>
+                  <time dateTime={r.createdAt.toISOString()}>{shortAgo(r.createdAt)}</time>
+                  {r.hidden && <span className="tw-flag">Hidden</span>}
+                  {isStaff && r.flagged && <span className="tw-flag"><FlagIcon size={11} /> Follow up</span>}
+                </div>
+                <p className="tw-replying">Replying to <span>{op.name}</span></p>
+                <p className="tw-text">{r.body}</p>
+                <div className="tw-reply-foot">
+                  {r.authorId !== user.id && (
+                    <details className="tw-more">
+                      <summary className="tw-act" aria-label="Report reply">
+                        <span className="tw-act-ico"><FlagIcon size={15} /></span>
+                      </summary>
+                      <form action={reportPost} className="tw-more-pop">
+                        <input type="hidden" name="threadId" value={thread.id} />
+                        <input type="hidden" name="replyId" value={r.id} />
+                        <strong>Report this reply</strong>
+                        <input type="text" name="reason" placeholder="What's wrong with it?" maxLength={300} />
+                        <button type="submit" className="hx-btn">Send report</button>
+                      </form>
+                    </details>
+                  )}
+                  {staffTools("reply", r.id, r.flagged, r.hidden)}
+                </div>
+              </div>
+            </article>
           );
         })}
-
-        <form action={replyToThread} className="stack" style={{ marginTop: "1rem" }}>
-          <input type="hidden" name="threadId" value={thread.id} />
-          <label htmlFor="reply">
-            {isStaff ? `Reply as ${user.role === "ADMIN" ? "Moderator" : "ATU Counsellor"}` : "Reply anonymously"}
-          </label>
-          <textarea id="reply" name="body" maxLength={2000} required />
-          <div><SubmitButton pendingText="Posting...">Post reply</SubmitButton></div>
-        </form>
-      </div>
+        {thread.replies.length === 0 && (
+          <div className="tw-empty">
+            <strong>No replies yet</strong>
+            <span>Be the first to offer some support.</span>
+          </div>
+        )}
       </div>
 
-      <div className="span-4 bento-start" style={{ display: "flex", flexDirection: "column", gap: "1.1rem" }}>
-        <section className="tile tile-mint">
-          <h3 className="tile-title"><span className="icon-circle" style={{ background: "#fff" }}><LockIcon size={16} /></span> You&apos;re anonymous here</h3>
-          <p className="small muted" style={{ margin: 0 }}>
-            Other students see a pseudonym that changes for every thread. Counsellors reply as &quot;ATU Counsellor&quot;.
-          </p>
+      <aside className="tw-side">
+        <section className="tw-box">
+          <h2><LockIcon size={15} /> You&apos;re anonymous here</h2>
+          <p>Other students see a pseudonym that changes for every thread. Counsellors reply as “ATU Counsellor”.</p>
         </section>
-        <section className="tile tile-sand">
-          <h3 className="tile-title"><span className="icon-circle sand" style={{ background: "#fff" }}><UserSearchIcon size={16} /></span> Want to talk privately?</h3>
-          <p className="small muted" style={{ margin: 0 }}>A counsellor can listen one-to-one, in person, by phone or by video.</p>
-          <div className="tile-foot"><Link href="/counsellors" className="btn btn-small">Find a counsellor</Link></div>
+        <section className="tw-box">
+          <h2>Want to talk privately?</h2>
+          <p>A counsellor can listen one-to-one, in person, by phone or by video.</p>
+          <Link href="/counsellors" className="tw-post-btn tw-post-btn-dark">
+            <UserSearchIcon size={16} /> Find a counsellor
+          </Link>
         </section>
-      </div>
+      </aside>
     </div>
   );
 }

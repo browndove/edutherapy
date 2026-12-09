@@ -1,104 +1,176 @@
 import Link from "next/link";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { timeAgo } from "@/lib/format";
 import { pseudonym } from "@/lib/pseudonym";
 import { COMMUNITY_TOPICS } from "@/lib/constants";
-import { NewThreadForm } from "./NewThreadForm";
-import { ChatIcon, FlagIcon, HeartIcon, LockIcon, ShieldIcon, SparkleIcon, UsersIcon } from "@/components/chat/Icons";
-import { PageHero } from "@/components/PageHero";
-import { EmptyState, Watermark } from "@/components/Illustrations";
+import { CloseIcon, FlagIcon, LockIcon, SearchIcon, ShieldIcon, UserSearchIcon } from "@/components/chat/Icons";
+import { Composer } from "./Composer";
+import { PostRow, hashtag, type PostView } from "./tw";
 
-export default async function CommunityPage({ searchParams }: { searchParams: Promise<{ topic?: string }> }) {
+const WEEK = 7 * 86400000;
+
+export default async function CommunityPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ topic?: string; sort?: string; q?: string }>;
+}) {
   const user = await requireUser();
-  const { topic } = await searchParams;
+  const { topic, sort, q } = await searchParams;
   const activeTopic = topic && COMMUNITY_TOPICS.includes(topic) ? topic : undefined;
+  const popular = sort === "top";
+  const query = (q ?? "").trim().slice(0, 80);
   const isStaff = user.role !== "STUDENT";
+  const since = new Date(Date.now() - WEEK);
 
-  const threads = await prisma.thread.findMany({
-    where: { hidden: false, ...(activeTopic ? { topic: activeTopic } : {}) },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-    include: {
-      author: { select: { role: true } },
-      likes: { where: { userId: user.id }, select: { userId: true } },
-      _count: { select: { replies: { where: { hidden: false } }, likes: true } },
-    },
+  const where: Prisma.ThreadWhereInput = {
+    hidden: false,
+    ...(activeTopic ? { topic: activeTopic } : {}),
+    ...(query
+      ? { OR: [{ title: { contains: query, mode: "insensitive" } }, { body: { contains: query, mode: "insensitive" } }] }
+      : {}),
+    ...(popular ? { createdAt: { gte: since } } : {}),
+  };
+
+  const [threads, trending] = await Promise.all([
+    prisma.thread.findMany({
+      where,
+      orderBy: popular ? [{ likes: { _count: "desc" } }, { createdAt: "desc" }] : { createdAt: "desc" },
+      take: 60,
+      include: {
+        author: { select: { role: true } },
+        likes: { where: { userId: user.id }, select: { userId: true } },
+        _count: { select: { replies: { where: { hidden: false } }, likes: true } },
+      },
+    }),
+    prisma.thread.groupBy({
+      by: ["topic"],
+      where: { hidden: false, createdAt: { gte: since } },
+      _count: { _all: true },
+      orderBy: { _count: { topic: "desc" } },
+    }),
+  ]);
+
+  const posts: PostView[] = threads.map((t) => {
+    const staff = t.author.role !== "STUDENT";
+    const name = staff ? (t.author.role === "ADMIN" ? "Moderator" : "ATU Counsellor") : pseudonym(t.authorId, t.id);
+    return {
+      id: t.id,
+      name,
+      staff,
+      seed: `${name}${t.id}`,
+      createdAt: t.createdAt,
+      topic: t.topic,
+      title: t.title,
+      body: t.body,
+      likes: t._count.likes,
+      liked: t.likes.length > 0,
+      replies: t._count.replies,
+      canReport: t.authorId !== user.id,
+      badges:
+        isStaff && t.flagged ? (
+          <span className="tw-flag"><FlagIcon size={11} /> Follow up</span>
+        ) : undefined,
+    };
   });
 
+  const tab = (label: string, on: boolean, params: Record<string, string | undefined>) => {
+    const sp = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]);
+    return (
+      <Link href={`/community${sp.size ? `?${sp}` : ""}`} className={`tw-tab${on ? " active" : ""}`}>
+        <span>{label}</span>
+      </Link>
+    );
+  };
+  const trendCount = new Map(trending.map((t) => [t.topic, t._count._all]));
+  // Topics with posts this week, busiest first; the rest are offered as quick links.
+  const hot = [...COMMUNITY_TOPICS].filter((t) => (trendCount.get(t) ?? 0) > 0).sort((a, b) => (trendCount.get(b) ?? 0) - (trendCount.get(a) ?? 0)).slice(0, 5);
+  const quiet = COMMUNITY_TOPICS.filter((t) => !hot.includes(t));
+
   return (
-    <div className="bento">
-      <div className="span-12">
-        <PageHero
-          eyebrow="Anonymous peer support"
-          icon={<UsersIcon size={15} />}
-          title="Community"
-          text="Share and support each other anonymously. Other students only see a pseudonym, and counsellors reply under their role."
-          art="chat"
-        />
+    <div className="tw">
+      <div className="tw-feed">
+        <header className="tw-top">
+          <div className="tw-top-title">
+            <h1>Community</h1>
+            <span><LockIcon size={12} /> Anonymous peer support</span>
+          </div>
+          <nav className="tw-tabs" aria-label="Feed">
+            {tab("Latest", !popular, { topic: activeTopic, q: query || undefined })}
+            {tab("Popular this week", popular, { topic: activeTopic, sort: "top", q: query || undefined })}
+          </nav>
+        </header>
+
+        {(activeTopic || query) && (
+          <div className="tw-filter">
+            {activeTopic && <strong>{hashtag(activeTopic)}</strong>}
+            {query && <span>Results for “{query}”</span>}
+            <Link href={popular ? "/community?sort=top" : "/community"} className="tw-filter-clear" aria-label="Clear filter">
+              <CloseIcon size={14} />
+            </Link>
+          </div>
+        )}
+
+        <Composer topics={COMMUNITY_TOPICS} defaultTopic={activeTopic} />
+
+        {posts.length === 0 ? (
+          <div className="tw-empty">
+            <strong>{query || activeTopic ? "Nothing here yet" : "No posts yet"}</strong>
+            <span>Be the first to start a conversation. Your name is never shown.</span>
+          </div>
+        ) : (
+          posts.map((p) => <PostRow key={p.id} p={p} />)
+        )}
       </div>
 
-      <div className="span-8" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-        <div className="pill-row filter-scroll">
-          <Link href="/community" className={`pill${!activeTopic ? " active" : ""}`}>All topics</Link>
-          {COMMUNITY_TOPICS.map((t) => (
-            <Link key={t} href={`/community?topic=${encodeURIComponent(t)}`} className={`pill${activeTopic === t ? " active" : ""}`}>
-              {t}
+      <aside className="tw-side">
+        <form action="/community" className="tw-search" role="search">
+          <SearchIcon size={17} />
+          <input type="search" name="q" defaultValue={query} placeholder="Search posts" aria-label="Search posts" />
+          {activeTopic && <input type="hidden" name="topic" value={activeTopic} />}
+        </form>
+
+        <section className="tw-box">
+          <h2>Trending at ATU</h2>
+          {hot.length === 0 && <p className="tw-sub">Nothing trending yet this week.</p>}
+          {hot.map((t, i) => (
+            <Link key={t} href={`/community?topic=${encodeURIComponent(t)}`} className={`tw-trend${activeTopic === t ? " active" : ""}`}>
+              <small>{i + 1} · Trending this week</small>
+              <strong>{hashtag(t)}</strong>
+              <small>{(trendCount.get(t) ?? 0).toLocaleString("en-GB")} post{trendCount.get(t) === 1 ? "" : "s"}</small>
             </Link>
           ))}
-        </div>
-
-        {threads.length === 0 && (
-          <section className="tile">
-            <EmptyState art="chat" title="No posts yet" text="Be the first to start a conversation. Your name is never shown." />
-          </section>
-        )}
-        {threads.map((t) => {
-          const staffAuthor = t.author.role !== "STUDENT";
-          const name = staffAuthor ? (t.author.role === "ADMIN" ? "Moderator" : "ATU Counsellor") : pseudonym(t.authorId, t.id);
-          return (
-            <Link key={t.id} href={`/community/${t.id}`} className="tile post-card">
-              <div className="post-meta">
-                <span className={`icon-circle ${staffAuthor ? "dark" : ""}`} style={{ width: 34, height: 34 }}>
-                  {staffAuthor ? <ShieldIcon size={15} /> : <LockIcon size={14} />}
-                </span>
-                <span className={`author${staffAuthor ? " author-staff" : ""}`}>{name}</span>
-                <span>{timeAgo(t.createdAt)}</span>
-                <span className="badge" style={{ marginLeft: "auto" }}>{t.topic}</span>
-                {isStaff && t.flagged && <span className="badge badge-warn"><FlagIcon size={12} /> Follow up</span>}
-              </div>
-              <h3 style={{ margin: "0.2rem 0 0" }}>{t.title}</h3>
-              <p className="post-body" style={{ margin: 0 }}>{t.body.length > 220 ? `${t.body.slice(0, 220)}...` : t.body}</p>
-              <div className="post-meta">
-                <span className="stat-inline" style={{ color: t.likes.length ? "#c2410c" : undefined }}><HeartIcon size={14} /> {t._count.likes}</span>
-                <span className="stat-inline"><ChatIcon size={14} /> {t._count.replies} {t._count.replies === 1 ? "reply" : "replies"}</span>
-              </div>
-            </Link>
-          );
-        })}
-      </div>
-
-      <div className="span-4 bento-start" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-        <section className="tile">
-          <Watermark corner="br" size={180} />
-          <h2 className="tile-title"><span className="icon-circle"><SparkleIcon size={18} /></span> Start a thread</h2>
-          <p className="muted small" style={{ margin: 0 }}>
-            Your name is never shown to other students. Please don&apos;t include names or details that could identify
-            you or others.
-          </p>
-          <NewThreadForm topics={COMMUNITY_TOPICS} defaultTopic={activeTopic} />
+          {quiet.length > 0 && (
+            <div className="tw-topic-chips">
+              {quiet.map((t) => (
+                <Link key={t} href={`/community?topic=${encodeURIComponent(t)}`} className={`tw-topic-chip${activeTopic === t ? " active" : ""}`}>
+                  {hashtag(t)}
+                </Link>
+              ))}
+            </div>
+          )}
         </section>
-        <section className="tile tile-forest">
-          <Watermark corner="br" size={160} />
-          <h3 className="tile-title"><ShieldIcon size={18} /> Community guidelines</h3>
-          <ul className="small" style={{ margin: 0, paddingLeft: "1.1rem", color: "rgba(255,255,255,0.85)" }}>
+
+        <section className="tw-box">
+          <h2>You&apos;re anonymous here</h2>
+          <p>Other students see a pseudonym that changes for every thread. Counsellors reply as “ATU Counsellor”.</p>
+          <ul>
             <li>Be kind. Everyone here is going through something.</li>
             <li>Share experiences, not diagnoses or medical advice.</li>
             <li>Never post anyone&apos;s name or personal details.</li>
             <li>If someone may be at risk, report the post so a counsellor can follow up.</li>
           </ul>
         </section>
-      </div>
+
+        <section className="tw-box">
+          <h2>Want to talk privately?</h2>
+          <p>A counsellor can listen one-to-one, in person, by phone or by video.</p>
+          <Link href="/counsellors" className="tw-post-btn tw-post-btn-dark">
+            <UserSearchIcon size={16} /> Find a counsellor
+          </Link>
+          <span className="tw-side-foot"><ShieldIcon size={12} /> Moderated by the ATU Counselling Unit</span>
+        </section>
+      </aside>
     </div>
   );
 }

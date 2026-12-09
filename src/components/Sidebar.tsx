@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { GlassIcon } from "@/components/GlassIcon";
 import { NAV } from "@/lib/nav";
 
@@ -12,9 +13,19 @@ import { NAV } from "@/lib/nav";
 export function Sidebar({ role, badges = {} }: { role: string; badges?: Record<string, number> }) {
   const pathname = usePathname();
   const items = NAV[role] ?? [];
+  const nav = useRef<HTMLElement>(null);
+
+  // On phones the bar scrolls sideways: keep the current page's button in view.
+  useEffect(() => {
+    const el = nav.current?.querySelector<HTMLElement>(".rail-btn.active");
+    if (el && nav.current && nav.current.scrollWidth > nav.current.clientWidth) {
+      el.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+    }
+  }, [pathname]);
+
   return (
     <aside className="rail">
-      <nav className="rail-nav" aria-label="Main">
+      <nav ref={nav} className="rail-nav" aria-label="Main">
         {items.map((item) => {
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (
