@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { User } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { unreadMessageCount } from "@/lib/api";
+import { api, unreadMessageCount } from "@/lib/api";
+import type { ConversationSummary, PeerInbox, Reminder } from "@/lib/api-types";
+import { HxCard, HxEmpty, HxIcon, HxRow, HxTools, type Tool } from "@/components/hx/Hx";
 import { requireUser } from "@/lib/auth";
 import { SESSION_TYPE_LABEL, TIME_ZONE, fmtTime, timeAgo } from "@/lib/format";
 import { greetingFor, toDayKeyAccra } from "@/lib/chat-format";
@@ -32,6 +34,12 @@ import {
   VideoIcon,
   WindIcon,
   LockIcon,
+  BellIcon,
+  ListIcon,
+  PlusIcon,
+  SmileIcon,
+  TrophyIcon,
+  UserPlusIcon,
 } from "@/components/chat/Icons";
 import { Kpi } from "@/components/Kpi";
 
@@ -72,194 +80,220 @@ function Hero({ user, line, art = "flower", chips }: { user: User; line: string;
 
 async function StudentDashboard({ user }: { user: User }) {
   const now = new Date();
-  const [upcoming, completed, unread, lastCheck, resources] = await Promise.all([
+  const todayKey = toDayKeyAccra(now);
+  const safe = <T,>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
+  const [upcoming, unread, lastCheck, resources, todayMood, conversations, peer, reminders] = await Promise.all([
     prisma.appointment.findMany({
       where: { studentId: user.id, status: "SCHEDULED", startsAt: { gte: now } },
       include: { counsellor: { select: { id: true, fullName: true, counsellorProfile: { select: { officeLocation: true } } } } },
       orderBy: { startsAt: "asc" },
       take: 4,
     }),
-    prisma.appointment.count({ where: { studentId: user.id, status: "COMPLETED" } }),
     unreadMessageCount(),
     prisma.screeningResult.findFirst({ where: { userId: user.id }, orderBy: { createdAt: "desc" } }),
-    prisma.resource.findMany({ where: { published: true }, select: { slug: true, title: true, summary: true, category: true, durationMinutes: true } }),
+    prisma.resource.findMany({ where: { published: true }, select: { slug: true, title: true, summary: true, durationMinutes: true } }),
+    prisma.moodEntry.findUnique({ where: { userId_day: { userId: user.id, day: todayKey } } }),
+    safe(api<ConversationSummary[]>("/conversations"), []),
+    safe(api<PeerInbox>("/peer/chats"), { chats: [], requests: [] }),
+    safe(api<Reminder[]>("/reminders"), []),
   ]);
-  const todayMood = await prisma.moodEntry.findUnique({ where: { userId_day: { userId: user.id, day: toDayKeyAccra(now) } } });
   const next = upcoming[0];
-  // A different resource each day.
   const reco = resources.length ? resources[Math.floor(now.getTime() / 86400000) % resources.length] : null;
+  const mood = todayMood ? moodByValue(todayMood.mood) : null;
 
-  const quick = [
-    { href: "/counsellors", label: "Find a counsellor", icon: <UserSearchIcon size={22} />, tone: "" },
-    { href: "/chat", label: "Ask Ama", icon: <SparkleIcon size={22} />, tone: "dark" },
-    { href: "/screening", label: "Self-check", icon: <ClipboardIcon size={22} />, tone: "gold" },
-    { href: "/messages", label: "Messages", icon: <ChatIcon size={22} />, tone: "sand" },
-    { href: "/community", label: "Community", icon: <UsersIcon size={22} />, tone: "" },
-    { href: "/resources", label: "Resources", icon: <BookIcon size={22} />, tone: "sand" },
-  ];
+  // This week (Mon-Sun) for the reminders strip, and what's due today.
+  const openReminders = reminders.filter((r) => r.mine && !r.done);
+  const dayKeyOf = (iso: string) => toDayKeyAccra(new Date(iso));
+  const dueToday = openReminders.filter((r) => dayKeyOf(r.dueAt) === todayKey).sort((x, y) => x.dueAt.localeCompare(y.dueAt));
+  const weekStart = new Date(now.getTime() - ((now.getUTCDay() + 6) % 7) * 86400000);
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(weekStart.getTime() + i * 86400000);
+    const key = toDayKeyAccra(d);
+    return { key, label: ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"][i], date: Number(parts(d).day), today: key === todayKey, busy: openReminders.some((r) => dayKeyOf(r.dueAt) === key) };
+  });
 
-  const tiles = [
-    { href: "/counsellors", title: "Find a counsellor", text: "See who's free and book", icon: <GlassIcon name="find" size={26} tone="light" />, tone: "q-forest" },
-    { href: "/chat", title: "Ask Ama", text: "Talk things through, any time", icon: <GlassIcon name="sparkle" size={26} />, tone: "q-lilac" },
-    { href: "/screening", title: "Self-check", text: "A 2-minute reflection", icon: <GlassIcon name="clipboard" size={26} />, tone: "q-gold" },
-    { href: "/messages", title: "Messages", text: unread ? `${unread} unread` : "Message your counsellor", icon: <GlassIcon name="messages" size={26} />, tone: "q-sky" },
-    { href: "/community", title: "Community", text: "Anonymous peer support", icon: <GlassIcon name="community" size={26} />, tone: "q-mint" },
-    { href: "/resources", title: "Resources", text: "Short self-help guides", icon: <GlassIcon name="book" size={26} />, tone: "q-blush" },
+  const unreadChats = [
+    ...conversations.filter((c) => c.unread > 0).map((c) => ({ ...c, href: `/messages/${c.id}` })),
+    ...peer.chats.filter((c) => c.unread > 0).map((c) => ({ ...c, href: `/messages/peer/${c.id}` })),
+  ].sort((x, y) => y.updatedAt.localeCompare(x.updatedAt));
+  const updateCount = unreadChats.length + (peer.requests.length ? 1 : 0) + (mood ? 0 : 1);
+
+  const tools: Tool[] = [
+    { href: "/counsellors", title: "Find a counsellor", text: "See who's free and book", icon: <UserSearchIcon size={20} />, tint: "forest" },
+    { href: "/chat", title: "Ask Ama", text: "Talk things through, any time", icon: <SparkleIcon size={20} />, tint: "lilac" },
+    { href: "/screening", title: "Self-check", text: "Mood and anxiety, 2 minutes", icon: <ClipboardIcon size={20} />, tint: "amber" },
+    { href: "/messages", title: "Messages", text: unread ? `${unread} unread` : "Counsellors and students", icon: <ChatIcon size={20} />, tint: "sky", badge: unread },
+    { href: "/reminders", title: "Reminders", text: dueToday.length ? `${dueToday.length} due today` : "Sessions, breaks, habits", icon: <BellIcon size={20} />, tint: "teal" },
+    { href: "/resources/box-breathing", title: "Breathe", text: "A one-minute reset", icon: <WindIcon size={20} />, tint: "navy" },
+    { href: "/community", title: "Community", text: "Anonymous peer support", icon: <UsersIcon size={20} />, tint: "green" },
+    { href: "/resources", title: "Resources", text: "Short self-help guides", icon: <BookIcon size={20} />, tint: "blush" },
+    { href: "/leaderboard", title: "Leaderboard", text: "This month's challenge", icon: <TrophyIcon size={20} />, tint: "sand" },
+    { href: "/favourites", title: "Saved", text: "Guides you bookmarked", icon: <BookmarkIcon size={20} />, tint: "red" },
   ];
 
   return (
-    <div className="bento">
-      <div className="span-8">
-        <Hero
-          user={user}
-          line="Breathe in calm. Here's everything for your wellbeing today, in one place."
-          chips={
-            <>
-              <span className="hero-chip"><span className="dot"><CalendarIcon size={13} /></span>{next ? `Next session ${parts(next.startsAt).weekday.slice(0, 3)} ${fmtTime(next.startsAt)}` : "No session booked"}</span>
-              <span className="hero-chip"><span className="dot"><ChatIcon size={13} /></span>{unread ? `${unread} unread message${unread === 1 ? "" : "s"}` : "No new messages"}</span>
-            </>
-          }
-        />
-      </div>
-
-      <Link href="/screening" className="tile tile-lilac span-4" style={{ color: "inherit" }}>
-        <Watermark corner="br" size={170} />
-        <span className="eyebrow"><SparkleIcon size={15} /> Daily check-in</span>
-        <h3 style={{ fontSize: "1.3rem", margin: 0 }}>{todayMood ? `Today you're feeling ${moodByValue(todayMood.mood)?.label.toLowerCase()}` : "How are you feeling today?"}</h3>
-        <div className="mini-moods light">
-          {[1, 2, 3, 4, 5].map((v) => (
-            <span key={v} className={`mini-mood${todayMood?.mood === v ? " on" : ""}`}><MoodFace level={v} /></span>
-          ))}
-        </div>
-        <span className="tile-foot small" style={{ color: "var(--forest)", fontWeight: 600 }}>{todayMood ? "Update your check-in" : "Tap to check in"} <ArrowRightIcon size={14} /></span>
-      </Link>
-
-      <div className="span-7">
-        {next ? (
-          <section className="next-card" style={{ height: "100%" }}>
-            <Watermark corner="br" size={200} />
-            <div className="spread">
-              <span className="label">Your next session</span>
-              <span className="badge badge-dark" style={{ background: "rgba(255,255,255,0.14)" }}>
-                {TYPE_ICON[next.sessionType]} {SESSION_TYPE_LABEL[next.sessionType]}
-              </span>
-            </div>
-            <div className="date-row">
-              <span className="day">{parts(next.startsAt).day}</span>
-              <span className="when">
-                {parts(next.startsAt).weekday}, {parts(next.startsAt).monthYear}
-                <br />
-                <strong>{fmtTime(next.startsAt)}</strong> · 1 hour
-              </span>
-            </div>
-            <div className="prep-tips">
-              <span><LockIcon size={14} /> {next.sessionType === "IN_PERSON" ? "Arrive 5 minutes early" : "Find a quiet, private place"}</span>
-              <span><ChatIcon size={14} /> You can message your counsellor first</span>
-            </div>
-            <div className="who">
-              <Avatar name={next.counsellor.fullName} seed={next.counsellor.id} size="md" />
-              <span style={{ flex: 1 }}>
-                <strong>{next.counsellor.fullName}</strong>
-                <span>{next.sessionType === "IN_PERSON" ? next.counsellor.counsellorProfile?.officeLocation || "ATU Counselling Unit" : "Your counsellor"}</span>
-              </span>
-              <Link href={`/appointments/${next.id}`} className="btn btn-light btn-small">
-                Details <ArrowRightIcon size={15} />
-              </Link>
-            </div>
-          </section>
-        ) : (
-          <section className="tile" style={{ height: "100%" }}>
-            <EmptyState art="talking" title="No sessions booked yet" text="Talking to someone can help, whatever is on your mind. Booking takes about a minute.">
-              <Link href="/counsellors" className="btn">Book a session <ArrowRightIcon size={16} /></Link>
-            </EmptyState>
-          </section>
-        )}
-      </div>
-
-      <div className="span-5 stat-grid">
-        <Kpi tone={1} icon="calendar" art="calendar" value={upcoming.length} label="Upcoming" href="/appointments" />
-        <Kpi tone={2} icon="sprout" art="plant" value={completed} label="Completed" href="/appointments?view=list" />
-        <Kpi tone={3} icon="messages" art="chat" value={unread} label="Unread" href="/messages" />
-        <Kpi
-          tone={4}
-          icon="clipboard"
-          art="lotus"
-          value={lastCheck ? lastCheck.severity : "None yet"}
-          small
-          label={lastCheck ? `Self-check, ${timeAgo(lastCheck.createdAt)}` : "Self-check"}
-          href="/screening"
-        />
-      </div>
-
-      <div className="span-7" style={{ display: "flex", flexDirection: "column", gap: "1.1rem" }}>
-      <section className="tile">
-        <h2 className="tile-title">Quick access</h2>
-        <div className="quick-tiles">
-          {tiles.map((q) => (
-            <Link key={q.href} href={q.href} className={`quick-tile ${q.tone}`}>
-              <span className="icon-circle">{q.icon}</span>
-              <ArrowRightIcon size={15} className="go" />
-              <strong>{q.title}</strong>
-              <small>{q.text}</small>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className="tile" style={{ flex: 1 }}>
-        <SunPathArt className="tile-art lg" style={{ width: 220, opacity: 0.85 }} />
-        <div className="card-head" style={{ margin: 0 }}>
-          <h2 className="tile-title">Coming up</h2>
-          <Link href="/appointments">See all</Link>
-        </div>
-        {upcoming.length > 1 ? (
-          upcoming.slice(1).map((a) => (
-            <div key={a.id} className="session-row">
-              <span className="time-chip">{parts(a.startsAt).day}<small>{parts(a.startsAt).weekday.slice(0, 3)}</small></span>
-              <span className="grow">
-                <strong>{a.counsellor.fullName}</strong>
-                <span className="muted small">{fmtTime(a.startsAt)} · {SESSION_TYPE_LABEL[a.sessionType]}</span>
-              </span>
-            </div>
-          ))
-        ) : (
-          <p className="muted small" style={{ margin: 0 }}>Nothing else booked. Regular sessions can help, if that feels right for you.</p>
-        )}
-      </section>
-
-      </div>
-
-      <div className="span-5" style={{ display: "flex", flexDirection: "column", gap: "1.1rem" }}>
-        <section className="tile tile-mint has-art" style={{ flex: 1 }}>
-          <LotusArt className="tile-art lg" />
-          <span className="eyebrow"><WindIcon size={15} /> One-minute breather</span>
-          <div className="breather breather-lg">
-            <div className="breath-orb" aria-hidden="true"><i /><i /><span>Breathe</span></div>
-            <div className="breath-steps" aria-hidden="true"><span>In · 4s</span><span>Hold · 4s</span><span>Out · 4s</span></div>
-            <p className="small">Breathe in as the circle grows, and out as it shrinks. Repeat four or five times.</p>
+    <div className="hx-dash">
+      <div className="hx-top">
+        <section className="hx-card hx-status">
+          <span className="hx-eyebrow">{parts(now).weekday} {greetingFor(now).replace(/^Good /, "").toLowerCase()}</span>
+          <h1>
+            {greetingFor(now)}, {user.fullName.split(" ")[0]}
+          </h1>
+          <p>
+            {next
+              ? `Your next session is ${parts(next.startsAt).weekday} at ${fmtTime(next.startsAt)} with ${next.counsellor.fullName}.`
+              : "No session booked. Talking to someone can help, whatever is on your mind."}
+          </p>
+          <div className="hx-status-chips">
+            <Link href="/appointments" className="hx-chip"><CalendarIcon size={14} /> {upcoming.length} upcoming</Link>
+            <Link href="/messages" className="hx-chip"><ChatIcon size={14} /> {unread} unread</Link>
+            <Link href="/screening" className="hx-chip"><SmileIcon size={14} /> {mood ? `Feeling ${mood.label.toLowerCase()}` : "Not checked in"}</Link>
           </div>
-          <Link href="/resources/box-breathing" className="small breather-link">Try box breathing <ArrowRightIcon size={13} /></Link>
         </section>
-        {reco && (
-          <section className="reco-card has-art" style={{ flex: 1 }}>
-            <MugArt className="tile-art lg" />
-            <span className="eyebrow"><BookmarkIcon size={15} /> Today&apos;s read</span>
-            <h3>{reco.title}</h3>
-            <p>{reco.summary}</p>
-            <Link href={`/resources/${reco.slug}`} className="btn btn-small">
-              <PlayIcon size={14} /> Read now · {reco.durationMinutes} min
-            </Link>
-          </section>
-        )}
+
+        <section className="hx-card hx-alert">
+          <span className="hx-alert-glow" aria-hidden />
+          <div className="hx-alert-head">
+            <HxIcon tint="red" size="lg"><LifeBuoyIcon size={20} /></HxIcon>
+            <span>
+              <strong>Need help right now?</strong>
+              <span>Talk to someone today</span>
+            </span>
+          </div>
+          <details className="hx-alert-more">
+            <summary className="hx-alert-btn">Get support</summary>
+            <p>{CRISIS_MESSAGE}</p>
+            <Link href="/counsellors" className="hx-link">Book a counsellor</Link>
+          </details>
+        </section>
       </div>
 
-      <section className="notice notice-crisis span-12">
-        <span className="notice-icon"><LifeBuoyIcon /></span>
-        <div>
-          <strong>Need help right now?</strong>
-          <p className="small">{CRISIS_MESSAGE}</p>
-        </div>
-      </section>
+      <HxTools title="Your tools" tools={tools} />
+
+      <div className="hx-cols">
+        <HxCard
+          icon={<CalendarIcon size={18} />}
+          tint="forest"
+          title="Sessions"
+          count={upcoming.length ? `${upcoming.length} upcoming` : null}
+          href="/appointments"
+        >
+          {upcoming.length ? (
+            upcoming.map((a, i) => (
+              <HxRow
+                key={a.id}
+                icon={TYPE_ICON[a.sessionType]}
+                tint={i === 0 ? "forest" : "sky"}
+                title={a.counsellor.fullName}
+                meta={`${parts(a.startsAt).weekday.slice(0, 3)} ${parts(a.startsAt).day} · ${fmtTime(a.startsAt)} · ${SESSION_TYPE_LABEL[a.sessionType]}`}
+                sub={a.sessionType === "IN_PERSON" ? a.counsellor.counsellorProfile?.officeLocation || "ATU Counselling Unit" : undefined}
+                href={`/appointments/${a.id}`}
+                unread={i === 0}
+                action={i === 0 ? <Link href={`/appointments/${a.id}`} className="hx-btn">Details</Link> : undefined}
+              />
+            ))
+          ) : (
+            <HxEmpty icon={<CalendarIcon size={20} />} title="No sessions booked" text="Booking takes about a minute." />
+          )}
+          {!upcoming.length && (
+            <div className="hx-card-foot">
+              <Link href="/counsellors" className="hx-btn">Book a session</Link>
+            </div>
+          )}
+        </HxCard>
+
+        <HxCard
+          icon={<BellIcon size={18} />}
+          tint="teal"
+          title="Reminders"
+          href="/reminders"
+          action={<Link href="/reminders" className="hx-icon-btn" aria-label="Add a reminder"><PlusIcon size={16} /></Link>}
+        >
+          <div className="hx-week">
+            {week.map((d) => (
+              <span key={d.key} className={`hx-week-day${d.today ? " is-today" : ""}`}>
+                <small>{d.label}</small>
+                <b>{d.date}</b>
+                <i className={d.busy ? "on" : ""} />
+              </span>
+            ))}
+          </div>
+          {dueToday.length ? (
+            dueToday.slice(0, 4).map((r) => (
+              <HxRow
+                key={r.id}
+                icon={<BellIcon size={16} />}
+                tint="teal"
+                title={r.title}
+                meta={`${fmtTime(new Date(r.dueAt))}${r.shared ? ` · from ${r.createdBy.fullName}` : ""}`}
+                href="/reminders"
+              />
+            ))
+          ) : (
+            <HxEmpty icon={<ListIcon size={20} />} title="Nothing due today" text="Reminders you add for today show up here." />
+          )}
+        </HxCard>
+
+        <HxCard
+          icon={<SparkleIcon size={18} />}
+          tint="sky"
+          title="Updates"
+          count={updateCount ? `${updateCount} new` : null}
+          href="/messages"
+          linkLabel="Messages"
+        >
+          {!mood && (
+            <HxRow
+              icon={<SmileIcon size={16} />}
+              tint="amber"
+              title="Daily check-in"
+              meta="You haven't checked in today"
+              href="/screening"
+              unread
+              action={<Link href="/screening" className="hx-btn">Check in</Link>}
+            />
+          )}
+          {peer.requests.length > 0 && (
+            <HxRow
+              icon={<UserPlusIcon size={16} />}
+              tint="lilac"
+              title={`${peer.requests.length} chat request${peer.requests.length === 1 ? "" : "s"}`}
+              meta="Students who'd like to chat"
+              href="/messages/requests"
+              unread
+              action={<Link href="/messages/requests" className="hx-btn">Open</Link>}
+            />
+          )}
+          {unreadChats.slice(0, 3).map((c) => (
+            <HxRow
+              key={c.id}
+              icon={<ChatIcon size={16} />}
+              tint="sky"
+              title={c.other.fullName}
+              meta={c.lastMessage?.body ?? "New message"}
+              sub={timeAgo(new Date(c.lastMessage?.createdAt ?? c.updatedAt))}
+              href={c.href}
+              unread
+            />
+          ))}
+          {mood && (
+            <HxRow icon={<SmileIcon size={16} />} tint="green" title="Checked in today" meta={`Feeling ${mood.label.toLowerCase()}`} href="/screening" />
+          )}
+          {lastCheck && (
+            <HxRow icon={<ClipboardIcon size={16} />} tint="amber" title={`Self-check: ${lastCheck.severity}`} meta={timeAgo(lastCheck.createdAt)} href="/screening" />
+          )}
+          {reco && (
+            <HxRow
+              icon={<BookmarkIcon size={16} />}
+              tint="blush"
+              title="Today's read"
+              meta={reco.title}
+              sub={`${reco.durationMinutes} min read`}
+              href={`/resources/${reco.slug}`}
+            />
+          )}
+        </HxCard>
+      </div>
     </div>
   );
 }
