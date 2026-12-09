@@ -2946,3 +2946,5 @@ body { background-image: none; background-color: var(--canvas); }
   .hx-tool { width: 150px; }
   .hx-status h1 { font-size: 20px; }
 }
+.hx-icon-md svg { width: 19px; height: 19px; }
+.hx-icon-lg svg { width: 22px; height: 22px; }
