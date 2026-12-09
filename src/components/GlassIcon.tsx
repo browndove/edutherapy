@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 export type GlassName =
   | "home" | "find" | "calendar" | "messages" | "sparkle" | "community" | "book" | "bookmark"
   | "clipboard" | "clock" | "users" | "files" | "shield" | "notebook" | "logout" | "heart"
-  | "wind" | "lock" | "sprout" | "video" | "pin" | "phone" | "bell";
+  | "wind" | "lock" | "sprout" | "video" | "pin" | "phone" | "bell" | "trophy";
 
 type Parts = { back: ReactNode; front: ReactNode; detail?: (c: string) => ReactNode };
 
@@ -83,6 +83,11 @@ const ICONS: Record<GlassName, Parts> = {
     back: <rect x="7.4" y="1.6" width="9.2" height="5.4" rx="2" />,
     front: <rect x="3.8" y="4.2" width="16.4" height="17.8" rx="3.4" />,
     detail: (c) => <path d="m8.4 14 2.5 2.5 4.9-5" fill="none" stroke={c} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />,
+  },
+  trophy: {
+    back: <path d="M6.5 3h11v6.2a5.5 5.5 0 0 1-11 0ZM3.2 5h3.3v4.6A3.4 3.4 0 0 1 3.2 6.2ZM20.8 5h-3.3v4.6a3.4 3.4 0 0 0 3.3-3.4Z" />,
+    front: <rect x="6.6" y="16.4" width="10.8" height="5.2" rx="1.8" />,
+    detail: (c) => <path d="M12 14.6v1.8" stroke={c} strokeWidth={2} strokeLinecap="round" />,
   },
   bell: {
     back: <path d="M12 2.2a7 7 0 0 1 7 7v3.6l1.8 3.3a1.2 1.2 0 0 1-1 1.8H4.2a1.2 1.2 0 0 1-1-1.8L5 12.8V9.2a7 7 0 0 1 7-7Z" />,

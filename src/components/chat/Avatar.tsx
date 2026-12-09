@@ -12,24 +12,38 @@ function colourFor(seed: string): string {
   return COLOURS[h % COLOURS.length];
 }
 
+/**
+ * Initials on a colour, with the user's profile photo drawn on top when they have one.
+ * `seed` is the user's id. The photo is a CSS background, so a user without a photo (404)
+ * just shows their initials, with no broken-image icon and no JavaScript.
+ * `photo={false}` turns the photo off; `v` refreshes it after an upload.
+ */
 export function Avatar({
   name,
   seed,
   size = "",
   label,
+  photo = true,
+  v,
+  className = "",
 }: {
   name: string;
   seed?: string;
-  size?: "" | "sm" | "md";
+  size?: "" | "sm" | "md" | "lg" | "xl";
   label?: string;
+  photo?: boolean;
+  v?: string | number | null;
+  className?: string;
 }) {
+  const src = photo && seed && !label ? `/api/avatar/${encodeURIComponent(seed)}${v ? `?v=${encodeURIComponent(String(v))}` : ""}` : null;
   return (
     <span
-      className={`avatar${size ? ` avatar-${size}` : ""}`}
+      className={`avatar${size ? ` avatar-${size}` : ""}${className ? ` ${className}` : ""}`}
       style={{ background: colourFor(seed ?? name) }}
       aria-hidden
     >
       {label ?? initials(name)}
+      {src && <span className="avatar-photo" style={{ backgroundImage: `url("${src}")` }} />}
     </span>
   );
 }

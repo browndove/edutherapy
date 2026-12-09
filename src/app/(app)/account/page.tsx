@@ -1,27 +1,27 @@
 import { requireUser } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
 import { PageHero } from "@/components/PageHero";
-import { Avatar } from "@/components/chat/Avatar";
 import { LockIcon } from "@/components/chat/Icons";
 import { ChangePasswordForm } from "./ChangePasswordForm";
+import { PhotoEditor } from "./PhotoEditor";
+import { prisma } from "@/lib/db";
 
 const ROLE_LABEL = { STUDENT: "Student", COUNSELLOR: "Counsellor", ADMIN: "Administrator" } as const;
 
 export default async function AccountPage() {
   const user = await requireUser();
+  const photo = await prisma.userPhoto.findUnique({ where: { userId: user.id }, select: { updatedAt: true } });
   return (
     <div className="bento">
       <div className="span-12">
         <PageHero eyebrow="Your account" icon={<LockIcon size={15} />} title="Account & password" text="Your login details. Only you can change your password." art="plant" />
       </div>
       <section className="tile span-5 bento-start account-card">
-        <div className="row" style={{ gap: "0.9rem" }}>
-          <Avatar name={user.fullName} seed={user.id} size="md" />
-          <div>
-            <strong style={{ fontSize: "1.05rem" }}>{user.fullName}</strong>
-            <div className="muted small">{ROLE_LABEL[user.role]}</div>
-          </div>
+        <div>
+          <strong style={{ fontSize: "1.05rem" }}>{user.fullName}</strong>
+          <div className="muted small">{ROLE_LABEL[user.role]}</div>
         </div>
+        <PhotoEditor name={user.fullName} userId={user.id} version={photo ? String(photo.updatedAt.getTime()) : null} />
         <dl className="detail-list">
           <div><dt>Email</dt><dd>{user.email}</dd></div>
           {user.studentNumber && <div><dt>Student ID</dt><dd>{user.studentNumber}</dd></div>}

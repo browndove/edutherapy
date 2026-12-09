@@ -16,6 +16,7 @@ export const NAV: Record<string, NavItem[]> = {
     { href: "/favourites", label: "Saved", short: "Saved", icon: "bookmark", more: true },
     { href: "/screening", label: "Self-check", short: "Self-check", icon: "clipboard", more: true },
     { href: "/reminders", label: "Reminders", short: "Reminders", icon: "bell", more: true },
+    { href: "/leaderboard", label: "Leaderboard", short: "Leaderboard", icon: "trophy", more: true },
   ],
   COUNSELLOR: [
     { href: "/dashboard", label: "Home", short: "Home", icon: "home" },

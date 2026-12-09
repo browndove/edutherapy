@@ -9,40 +9,41 @@ datasource db {
 }
 
 model User {
-  id                                                    String             @id @default(cuid())
-  email                                                 String             @unique
+  id                                                    String              @id @default(cuid())
+  email                                                 String              @unique
   passwordHash                                          String
   fullName                                              String
-  role                                                  Role               @default(STUDENT)
+  role                                                  Role                @default(STUDENT)
   studentNumber                                         String?
-  isActive                                              Boolean            @default(true)
-  createdAt                                             DateTime           @default(now())
-  updatedAt                                             DateTime           @updatedAt
+  isActive                                              Boolean             @default(true)
+  createdAt                                             DateTime            @default(now())
+  updatedAt                                             DateTime            @updatedAt
   /// Set for students added from an imported list. Until they activate, passwordHash is empty and they can't log in.
   importedAt                                            DateTime?
   /// Set when an admin creates the account or resets the password; cleared when the user picks their own.
-  mustChangePassword                                    Boolean            @default(false)
+  mustChangePassword                                    Boolean             @default(false)
   /// Logins from before this moment stop working (used after a password change or reset).
   passwordChangedAt                                     DateTime?
   activity                                              ActivityLog[]
-  counsellorAppointments                                Appointment[]      @relation("CounsellorAppointments")
-  studentAppointments                                   Appointment[]      @relation("StudentAppointments")
+  counsellorAppointments                                Appointment[]       @relation("CounsellorAppointments")
+  studentAppointments                                   Appointment[]       @relation("StudentAppointments")
   availability                                          Availability[]
-  Block_Block_blockedIdToUser                           Block[]            @relation("Block_blockedIdToUser")
-  Block_Block_blockerIdToUser                           Block[]            @relation("Block_blockerIdToUser")
+  Block_Block_blockedIdToUser                           Block[]             @relation("Block_blockedIdToUser")
+  Block_Block_blockerIdToUser                           Block[]             @relation("Block_blockerIdToUser")
   chatSessions                                          ChatSession[]
-  counsellorConversations                               Conversation[]     @relation("CounsellorConversations")
-  studentConversations                                  Conversation[]     @relation("StudentConversations")
+  counsellorConversations                               Conversation[]      @relation("CounsellorConversations")
+  studentConversations                                  Conversation[]      @relation("StudentConversations")
   counsellorProfile                                     CounsellorProfile?
   favourites                                            Favourite[]
+  LeaderboardProfile                                    LeaderboardProfile?
   messages                                              Message[]
   moods                                                 MoodEntry[]
-  PeerConversation_PeerConversation_requestedByIdToUser PeerConversation[] @relation("PeerConversation_requestedByIdToUser")
-  PeerConversation_PeerConversation_userAIdToUser       PeerConversation[] @relation("PeerConversation_userAIdToUser")
-  PeerConversation_PeerConversation_userBIdToUser       PeerConversation[] @relation("PeerConversation_userBIdToUser")
+  PeerConversation_PeerConversation_requestedByIdToUser PeerConversation[]  @relation("PeerConversation_requestedByIdToUser")
+  PeerConversation_PeerConversation_userAIdToUser       PeerConversation[]  @relation("PeerConversation_userAIdToUser")
+  PeerConversation_PeerConversation_userBIdToUser       PeerConversation[]  @relation("PeerConversation_userBIdToUser")
   PeerMessage                                           PeerMessage[]
-  Reminder_Reminder_createdByIdToUser                   Reminder[]         @relation("Reminder_createdByIdToUser")
-  Reminder_Reminder_userIdToUser                        Reminder[]         @relation("Reminder_userIdToUser")
+  Reminder_Reminder_createdByIdToUser                   Reminder[]          @relation("Reminder_createdByIdToUser")
+  Reminder_Reminder_userIdToUser                        Reminder[]          @relation("Reminder_userIdToUser")
   replies                                               Reply[]
   reports                                               Report[]
   screenings                                            ScreeningResult[]
@@ -50,6 +51,7 @@ model User {
   threads                                               Thread[]
   likes                                                 ThreadLike[]
   timeOff                                               TimeOff[]
+  UserPhoto                                             UserPhoto?
 
   @@index([studentNumber])
 }
@@ -345,6 +347,24 @@ model Reminder {
 
   @@index([createdById])
   @@index([userId, dueAt])
+}
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model LeaderboardProfile {
+  userId    String   @id
+  nickname  String
+  showPhoto Boolean  @default(true)
+  joinedAt  DateTime @default(now())
+  updatedAt DateTime
+  User      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserPhoto {
+  userId      String   @id
+  data        Bytes
+  contentType String
+  updatedAt   DateTime @default(now())
+  User        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 enum Role {

@@ -10,7 +10,7 @@ import { enableDesktopAlerts, prefs } from "@/lib/notify";
 const DND_KEY = "et-dnd";
 
 /** Account menu in the top bar: profile, switch account, do-not-disturb, help and sign out. */
-export function UserMenu({ name, roleLabel, role, userId }: { name: string; roleLabel: string; role: string; userId: string }) {
+export function UserMenu({ name, roleLabel, role, userId, photoV }: { name: string; roleLabel: string; role: string; userId: string; photoV: number | null }) {
   const [open, setOpen] = useState(false);
   const [dnd, setDnd] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -69,7 +69,7 @@ export function UserMenu({ name, roleLabel, role, userId }: { name: string; role
     <div className={`um${open ? " is-open" : ""}`} ref={ref}>
       <button type="button" className="um-trigger" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="um-avatar">
-          <Avatar name={name} seed={userId} size="sm" />
+          <Avatar name={name} seed={userId} size="sm" photo={photoV !== null} v={photoV} />
           {dnd && <span className="um-dnd-badge" title="Do not disturb is on"><MoonIcon size={9} /></span>}
         </span>
         <span className="um-name">{name}</span>

@@ -6,6 +6,8 @@ import {
   LuArrowRight,
   LuArrowUp,
   LuBell,
+  LuCrown,
+  LuTrophy,
   LuArrowDownUp,
   LuCornerDownRight,
   LuShare2,
@@ -143,6 +145,8 @@ export const ActivityIcon = icon(LuActivity, 20);
 export const PlayIcon = icon(LuPlay, 16);
 export const BellIcon = icon(LuBell, 20);
 export const VolumeIcon = icon(LuVolume2, 20);
+export const CrownIcon = icon(LuCrown, 20);
+export const TrophyIcon = icon(LuTrophy, 20);
 export const SortIcon = icon(LuArrowDownUp, 20);
 export const ReplyArrowIcon = icon(LuCornerDownRight, 20);
 export const ShareIcon = icon(LuShare2, 20);

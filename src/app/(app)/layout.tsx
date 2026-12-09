@@ -27,16 +27,16 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       </>
     );
   }
-  // Real counts for the bell and the Messages badge.
-  const alerts =
-    user.role === "ADMIN"
-      ? await prisma.report.count({ where: { resolved: false } })
-      : await unreadMessageCount();
+  // Real counts for the bell and the Messages badge, and when your photo last changed.
+  const [alerts, photo] = await Promise.all([
+    user.role === "ADMIN" ? prisma.report.count({ where: { resolved: false } }) : unreadMessageCount(),
+    prisma.userPhoto.findUnique({ where: { userId: user.id }, select: { updatedAt: true } }),
+  ]);
 
   return (
     <div className={`app theme-${user.role.toLowerCase()}`}>
       <a href="#main" className="skip-link">Skip to content</a>
-      <TopBar name={user.fullName} role={user.role} userId={user.id} alerts={alerts} />
+      <TopBar name={user.fullName} role={user.role} userId={user.id} alerts={alerts} photoV={photo ? photo.updatedAt.getTime() : null} />
       <div className="app-body">
       <Sidebar role={user.role} badges={user.role === "ADMIN" ? { "/admin/moderation": alerts } : { "/messages": alerts }} />
       <div className="app-main">
