@@ -60,3 +60,21 @@ export type PeerChatDetail = {
   canMessage: boolean;
   presence: Presence;
 };
+
+/** A reminder (edutherapy-api: app/schemas/reminder.py). */
+export type Reminder = {
+  id: string;
+  title: string;
+  note: string;
+  dueAt: string;
+  done: boolean;
+  doneAt: string | null;
+  shared: boolean;
+  user: Person;
+  createdBy: Person;
+  /** On my own list (I'm the one it's for). */
+  mine: boolean;
+  /** I wrote it, so I can edit or delete it. */
+  canEdit: boolean;
+  createdAt: string;
+};

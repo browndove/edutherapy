@@ -15,6 +15,7 @@ export const NAV: Record<string, NavItem[]> = {
     { href: "/resources", label: "Resources", short: "Resources", icon: "book", more: true },
     { href: "/favourites", label: "Saved", short: "Saved", icon: "bookmark", more: true },
     { href: "/screening", label: "Self-check", short: "Self-check", icon: "clipboard", more: true },
+    { href: "/reminders", label: "Reminders", short: "Reminders", icon: "bell", more: true },
   ],
   COUNSELLOR: [
     { href: "/dashboard", label: "Home", short: "Home", icon: "home" },
@@ -22,6 +23,7 @@ export const NAV: Record<string, NavItem[]> = {
     { href: "/messages", label: "Messages", short: "Messages", icon: "messages" },
     { href: "/availability", label: "Hours & profile", short: "Hours", icon: "clock" },
     { href: "/community", label: "Community", short: "Community", icon: "community" },
+    { href: "/reminders", label: "Reminders", short: "Reminders", icon: "bell", more: true },
     { href: "/resources", label: "Resources", short: "Resources", icon: "book", more: true },
   ],
   ADMIN: [

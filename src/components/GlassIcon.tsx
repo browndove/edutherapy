@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 export type GlassName =
   | "home" | "find" | "calendar" | "messages" | "sparkle" | "community" | "book" | "bookmark"
   | "clipboard" | "clock" | "users" | "files" | "shield" | "notebook" | "logout" | "heart"
-  | "wind" | "lock" | "sprout" | "video" | "pin" | "phone";
+  | "wind" | "lock" | "sprout" | "video" | "pin" | "phone" | "bell";
 
 type Parts = { back: ReactNode; front: ReactNode; detail?: (c: string) => ReactNode };
 
@@ -83,6 +83,11 @@ const ICONS: Record<GlassName, Parts> = {
     back: <rect x="7.4" y="1.6" width="9.2" height="5.4" rx="2" />,
     front: <rect x="3.8" y="4.2" width="16.4" height="17.8" rx="3.4" />,
     detail: (c) => <path d="m8.4 14 2.5 2.5 4.9-5" fill="none" stroke={c} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />,
+  },
+  bell: {
+    back: <path d="M12 2.2a7 7 0 0 1 7 7v3.6l1.8 3.3a1.2 1.2 0 0 1-1 1.8H4.2a1.2 1.2 0 0 1-1-1.8L5 12.8V9.2a7 7 0 0 1 7-7Z" />,
+    front: <circle cx="12" cy="18.6" r="3.4" />,
+    detail: (c) => <path d="M16.6 5.2a6 6 0 0 1 1.6 3" fill="none" stroke={c} strokeWidth={1.6} strokeLinecap="round" />,
   },
   clock: {
     back: <circle cx="12" cy="12" r="9.8" />,

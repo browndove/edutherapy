@@ -13,6 +13,8 @@ type LiveEvent = {
   senderName?: string;
   from?: string;
   accepted?: boolean;
+  action?: string;
+  title?: string;
   message?: { senderId: string };
 };
 
@@ -36,6 +38,14 @@ function alertFor(event: LiveEvent, userId: string): Alert | null {
           href: "/messages/requests",
           tag: "requests",
         };
+  }
+  if (event.type === "reminder" && event.action === "created" && event.from && event.from !== userId && event.title) {
+    return {
+      title: event.senderName ?? "New reminder",
+      body: `Added a reminder for you: ${event.title}`,
+      href: "/reminders",
+      tag: "reminders",
+    };
   }
   return null;
 }
@@ -97,7 +107,7 @@ export function LiveUpdates({ userId }: { userId: string }) {
           // No alert for the chat that's already open and on screen.
           const watching = alert && pathRef.current === alert.href && document.visibilityState === "visible";
           if (alert && !watching) alertUser(alert, (href) => router.push(href));
-          if (event.type === "message" || event.type === "read" || event.type === "request") router.refresh();
+          if (["message", "read", "request", "reminder"].includes(event.type)) router.refresh();
         } catch {}
       };
       ws.onclose = () => {

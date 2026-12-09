@@ -41,6 +41,8 @@ model User {
   PeerConversation_PeerConversation_userAIdToUser       PeerConversation[] @relation("PeerConversation_userAIdToUser")
   PeerConversation_PeerConversation_userBIdToUser       PeerConversation[] @relation("PeerConversation_userBIdToUser")
   PeerMessage                                           PeerMessage[]
+  Reminder_Reminder_createdByIdToUser                   Reminder[]         @relation("Reminder_createdByIdToUser")
+  Reminder_Reminder_userIdToUser                        Reminder[]         @relation("Reminder_userIdToUser")
   replies                                               Reply[]
   reports                                               Report[]
   screenings                                            ScreeningResult[]
@@ -325,6 +327,24 @@ model PeerMessage {
   User             User             @relation(fields: [senderId], references: [id], onDelete: Cascade)
 
   @@index([conversationId, createdAt])
+}
+
+model Reminder {
+  id                              String    @id
+  userId                          String
+  createdById                     String
+  title                           String
+  note                            String    @default("")
+  dueAt                           DateTime
+  done                            Boolean   @default(false)
+  doneAt                          DateTime?
+  createdAt                       DateTime  @default(now())
+  updatedAt                       DateTime
+  User_Reminder_createdByIdToUser User      @relation("Reminder_createdByIdToUser", fields: [createdById], references: [id], onDelete: Cascade)
+  User_Reminder_userIdToUser      User      @relation("Reminder_userIdToUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([createdById])
+  @@index([userId, dueAt])
 }
 
 enum Role {
