@@ -5,7 +5,6 @@ import type { ApiMessage, ConversationSummary, PeerInbox } from "@/lib/api-types
 import { requireUser } from "@/lib/auth";
 import { fmtDate, fmtTime, toDayKeyAccra } from "@/lib/chat-format";
 import { ChatShell, type ChatListItem } from "@/components/chat/ChatShell";
-import { LiveUpdates } from "@/components/chat/LiveUpdates";
 import { ChevronRightIcon, UserPlusIcon } from "@/components/chat/Icons";
 
 export default async function MessagesLayout({ children }: { children: ReactNode }) {
@@ -83,7 +82,6 @@ export default async function MessagesLayout({ children }: { children: ReactNode
       }
     >
       {children}
-      <LiveUpdates />
     </ChatShell>
   );
 }

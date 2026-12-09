@@ -8,6 +8,7 @@ import { TopBar } from "@/components/TopBar";
 import { MainArea } from "@/components/MainArea";
 import { prisma } from "@/lib/db";
 import { unreadMessageCount } from "@/lib/api";
+import { LiveUpdates } from "@/components/chat/LiveUpdates";
 
 /**
  * Logged-in users get the app frame: a floating navigation rail, a slim header and the page.
@@ -46,6 +47,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           </p>
         )}
         <MainArea>{children}</MainArea>
+        {(user.role === "STUDENT" || user.role === "COUNSELLOR") && <LiveUpdates userId={user.id} />}
       </div>
       </div>
     </div>

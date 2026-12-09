@@ -2585,3 +2585,6 @@ html, body { max-width: 100%; overflow-x: clip; }
 .chat-menu-item svg { color: var(--muted); }
 .chat-menu-item.danger, .chat-menu-item.danger svg { color: var(--danger); }
 .chat-menu-item.danger:hover { background: var(--danger-bg); }
+
+/* Account menu: hint under the notifications switch */
+.um-hint { margin: 0 0.75rem 0.4rem; font-size: var(--t-meta, 0.75rem); color: var(--muted); line-height: 1.4; max-width: 15rem; }

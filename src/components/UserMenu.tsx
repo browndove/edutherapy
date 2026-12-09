@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { logout, switchAccount } from "@/actions/auth";
 import { Avatar } from "@/components/chat/Avatar";
-import { ChevronDownIcon, ClockIcon, HelpIcon, LogOutIcon, MoonIcon, SwitchIcon, UserIcon } from "@/components/chat/Icons";
+import { BellIcon, ChevronDownIcon, ClockIcon, HelpIcon, LogOutIcon, MoonIcon, SwitchIcon, UserIcon, VolumeIcon } from "@/components/chat/Icons";
+import { enableDesktopAlerts, prefs } from "@/lib/notify";
 
 const DND_KEY = "et-dnd";
 
@@ -14,10 +15,37 @@ export function UserMenu({ name, roleLabel, role, userId }: { name: string; role
   const [dnd, setDnd] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  // Do not disturb is a per-device preference for now (no notifications are sent yet).
+  const [sound, setSound] = useState(true);
+  const [desktop, setDesktop] = useState(false);
+  const [desktopHint, setDesktopHint] = useState("");
+
+  // Per-device preferences. Do not disturb mutes both sounds and notifications.
   useEffect(() => {
     try { setDnd(localStorage.getItem(DND_KEY) === "1"); } catch {}
+    setSound(prefs.sound());
+    setDesktop(prefs.desktop());
   }, []);
+  function toggleSound() {
+    prefs.setSound(!sound);
+    setSound(!sound);
+  }
+  async function toggleDesktop() {
+    if (desktop) {
+      prefs.setDesktop(false);
+      setDesktop(false);
+      setDesktopHint("");
+      return;
+    }
+    const result = await enableDesktopAlerts();
+    setDesktop(result === "granted");
+    setDesktopHint(
+      result === "denied"
+        ? "Blocked by your browser. Allow notifications for this site in the address bar, then try again."
+        : result === "unsupported"
+          ? "This browser doesn't support notifications."
+          : "",
+    );
+  }
   function toggleDnd() {
     setDnd((v) => {
       try { localStorage.setItem(DND_KEY, v ? "0" : "1"); } catch {}
@@ -66,6 +94,19 @@ export function UserMenu({ name, roleLabel, role, userId }: { name: string; role
             <MoonIcon size={18} /> Do not disturb
             <span className={`um-switch${dnd ? " on" : ""}`} aria-hidden><span /></span>
           </button>
+          {(role === "STUDENT" || role === "COUNSELLOR") && (
+            <>
+              <button type="button" role="menuitemcheckbox" aria-checked={sound} className="um-item" onClick={toggleSound}>
+                <VolumeIcon size={18} /> Message sounds
+                <span className={`um-switch${sound ? " on" : ""}`} aria-hidden><span /></span>
+              </button>
+              <button type="button" role="menuitemcheckbox" aria-checked={desktop} className="um-item" onClick={() => void toggleDesktop()}>
+                <BellIcon size={18} /> Desktop notifications
+                <span className={`um-switch${desktop ? " on" : ""}`} aria-hidden><span /></span>
+              </button>
+              {desktopHint && <p className="um-hint" role="status">{desktopHint}</p>}
+            </>
+          )}
           <Link href="/resources" role="menuitem" className="um-item" onClick={close}><HelpIcon size={18} /> Help &amp; support</Link>
           <div className="um-sep" />
           <form action={logout} className="um-form">
