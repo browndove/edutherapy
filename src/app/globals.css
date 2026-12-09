@@ -2756,36 +2756,87 @@ html, body { max-width: 100%; overflow-x: clip; }
   .lb-standing { grid-template-columns: 1fr; }
 }
 
-/* ---------- App-wide glass look (Broadcasts-style) ----------
-   Applies the frosted card and icon-disc treatment to the existing building blocks, so every page
-   picks it up: plain cards and tiles become frosted, tinted tiles keep their colour but gain the
-   same light edge, and icon circles become raised frosted discs. */
+/* ---------- Helix-style surfaces (from test.web.helixhealth.app), in EduTherapy's colours ----------
+   White cards with 25px corners and a "glass edge": faint top highlight + long low shadow, no border.
+   Tool tiles are light chips with a hairline ring; icons sit in tinted rounded squares (squircles).
+   Plain neutral canvas, pill buttons with a soft shadow in their own colour. */
+:root {
+  --canvas: #f2f4f3;
+  --chip: #f2f4f3;
+  --line-subtle: #e8ebe9;
+  --edge-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 2px rgba(31, 59, 52, 0.05), 0 10px 28px -14px rgba(31, 59, 52, 0.16);
+}
+body { background-image: none; background-color: var(--canvas); }
+
 .card,
 .tile:not(.tile-mint):not(.tile-sand):not(.tile-gold):not(.tile-forest),
-.rm-card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(244, 247, 246, 0.93) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  border-radius: 26px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    inset 0 -1px 0 rgba(23, 33, 30, 0.03),
-    0 1px 2px rgba(23, 33, 30, 0.04),
-    0 10px 28px rgba(23, 33, 30, 0.07);
-  backdrop-filter: blur(14px) saturate(1.2);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+.rm-card,
+.glass-card {
+  background: var(--surface);
+  border: 0;
+  border-radius: 25px;
+  box-shadow: var(--edge-shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
-.tile-mint, .tile-sand, .tile-gold {
-  border-radius: 26px;
-  border-color: rgba(255, 255, 255, 0.8);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 2px rgba(23, 33, 30, 0.04), 0 10px 26px rgba(23, 33, 30, 0.06);
+.glass-card.is-unread { background: var(--surface); }
+.tile-mint, .tile-sand, .tile-gold { border: 0; border-radius: 25px; box-shadow: var(--edge-shadow); }
+.tile-forest { border-radius: 25px; }
+.stat { border: 0; border-radius: 22px; box-shadow: var(--edge-shadow); }
+
+/* Icons: tinted rounded squares instead of circles */
+.icon-circle,
+.glass-badge {
+  width: 40px; height: 40px; border-radius: 13px;
+  background: color-mix(in srgb, var(--forest-3) 14%, transparent);
+  color: var(--forest);
+  box-shadow: none;
 }
-.tile-forest { border-radius: 26px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 14px 34px rgba(31, 59, 52, 0.25); }
-.icon-circle:not(.dark) {
-  background: radial-gradient(120% 120% at 30% 20%, #ffffff 0%, #eaf1ee 55%, #d9e5e0 100%);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.95), inset 0 -2px 4px rgba(31, 59, 52, 0.08), 0 4px 10px rgba(31, 59, 52, 0.1);
+.icon-circle.sand { background: color-mix(in srgb, #b07a3c 14%, transparent); color: #8a5a22; }
+.icon-circle.gold { background: color-mix(in srgb, #c98500 14%, transparent); color: #8a6420; }
+.icon-circle.dark { background: var(--forest); color: #fff; box-shadow: 0 6px 16px -6px rgba(31, 59, 52, 0.6); }
+.tile-title .icon-circle { width: 36px; height: 36px; border-radius: 11px; }
+.stat .stat-icon { border-radius: 11px; }
+.tile-title { font-size: 0.875rem; font-weight: 600; }
+
+/* Quick-access / tool tiles: light chip, hairline ring, lift on hover */
+.quick-tile {
+  background: var(--chip) !important;
+  border: 0;
+  border-radius: 20px;
+  padding: 14px;
+  box-shadow: 0 0 0 1px var(--line-subtle);
+  gap: 1rem;
 }
-.icon-circle.sand { background: radial-gradient(120% 120% at 30% 20%, #fffdf8 0%, #f4eee4 55%, #e9dfcd 100%); }
-.icon-circle.gold { background: radial-gradient(120% 120% at 30% 20%, #fffaf0 0%, #f6ecd7 55%, #ecdcb6 100%); }
-.icon-circle.dark { box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2), 0 4px 12px rgba(31, 59, 52, 0.25); }
-.rm-foot { background: rgba(242, 247, 244, 0.7); }
-.rm-card { border-radius: 26px; }
+.quick-tile:hover { background: #fff !important; transform: translateY(-2px); box-shadow: 0 0 0 1px var(--line-subtle), 0 12px 24px -12px rgba(31, 59, 52, 0.25); }
+.quick-tile .icon-circle { width: 40px; height: 40px; border-radius: 13px; background: color-mix(in srgb, var(--forest-3) 14%, transparent); box-shadow: none; }
+.quick-tile strong { font-size: 0.8rem; font-weight: 600; }
+.quick-tile small { font-size: 0.7rem; }
+
+/* Count pills next to section titles, e.g. "32 new" */
+.count-pill { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px; background: var(--mint); color: var(--forest-2); font-size: 0.65rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Buttons: pills with a soft shadow in their own colour; small dark action buttons */
+.btn:not(.btn-outline):not(.btn-ghost):not(.btn-danger):not(.btn-light) { box-shadow: 0 6px 16px -6px rgba(31, 59, 52, 0.6); }
+.btn-danger { box-shadow: none; }
+.btn-small { border-radius: 9px; padding: 0 0.75rem; height: 28px; font-size: 0.75rem; }
+
+/* Reminders and leaderboard pick up the same surfaces */
+.rm-foot { background: transparent; }
+.rm-search, .rm-tab, .rm-round { box-shadow: var(--edge-shadow); border-color: transparent; }
+.rm-tab .count { background: var(--chip); }
+.lb-chip { background: var(--chip); }
+.unread-dot { background: var(--accent-dot, #2f7fc9); width: 8px; height: 8px; }
+
+/* Quick-access tiles: every tile is a light chip (like Helix's tool tiles); each keeps its own
+   colour as the icon tint, so the row still reads as distinct tools. */
+.quick-tile { --tool: var(--forest-3); }
+.q-forest { --tool: #2f5a4e; } .q-lilac { --tool: #8f6fd0; } .q-gold { --tool: #c98500; }
+.q-sky { --tool: #2f7fc9; } .q-mint { --tool: #2c9a6a; } .q-blush { --tool: #d0605a; } .q-sand { --tool: #a8743a; }
+.quick-tile.q-forest, .quick-tile.q-forest:hover { color: var(--ink); }
+.quick-tile.q-forest small { color: var(--muted); }
+.quick-tile.q-forest .go { color: var(--faint); }
+.quick-tile .icon-circle,
+.quick-tile.q-forest .icon-circle { background: color-mix(in srgb, var(--tool) 14%, transparent); color: var(--tool); border-radius: 13px; box-shadow: none; }
+.quick-tile.q-forest .icon-circle { background: var(--tool); }
+.quick-tile .go { color: var(--faint); }
