@@ -2755,3 +2755,37 @@ html, body { max-width: 100%; overflow-x: clip; }
   .lb-name { font-size: var(--t-body); }
   .lb-standing { grid-template-columns: 1fr; }
 }
+
+/* ---------- App-wide glass look (Broadcasts-style) ----------
+   Applies the frosted card and icon-disc treatment to the existing building blocks, so every page
+   picks it up: plain cards and tiles become frosted, tinted tiles keep their colour but gain the
+   same light edge, and icon circles become raised frosted discs. */
+.card,
+.tile:not(.tile-mint):not(.tile-sand):not(.tile-gold):not(.tile-forest),
+.rm-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(244, 247, 246, 0.93) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 26px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(23, 33, 30, 0.03),
+    0 1px 2px rgba(23, 33, 30, 0.04),
+    0 10px 28px rgba(23, 33, 30, 0.07);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+}
+.tile-mint, .tile-sand, .tile-gold {
+  border-radius: 26px;
+  border-color: rgba(255, 255, 255, 0.8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 2px rgba(23, 33, 30, 0.04), 0 10px 26px rgba(23, 33, 30, 0.06);
+}
+.tile-forest { border-radius: 26px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 14px 34px rgba(31, 59, 52, 0.25); }
+.icon-circle:not(.dark) {
+  background: radial-gradient(120% 120% at 30% 20%, #ffffff 0%, #eaf1ee 55%, #d9e5e0 100%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.95), inset 0 -2px 4px rgba(31, 59, 52, 0.08), 0 4px 10px rgba(31, 59, 52, 0.1);
+}
+.icon-circle.sand { background: radial-gradient(120% 120% at 30% 20%, #fffdf8 0%, #f4eee4 55%, #e9dfcd 100%); }
+.icon-circle.gold { background: radial-gradient(120% 120% at 30% 20%, #fffaf0 0%, #f6ecd7 55%, #ecdcb6 100%); }
+.icon-circle.dark { box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2), 0 4px 12px rgba(31, 59, 52, 0.25); }
+.rm-foot { background: rgba(242, 247, 244, 0.7); }
+.rm-card { border-radius: 26px; }
